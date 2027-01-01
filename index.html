@@ -1,0 +1,428 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2064%2064%22%3E%3Crect%20width%3D%2264%22%20height%3D%2264%22%20rx%3D%2214%22%20fill%3D%22%232b3846%22/%3E%3Crect%20x%3D%2217%22%20y%3D%2230%22%20width%3D%2230%22%20height%3D%2222%22%20fill%3D%22%23ff7a1a%22/%3E%3Cg%20fill%3D%22none%22%20stroke%3D%22%23fff%22%20stroke-width%3D%225%22%3E%3Crect%20x%3D%2217%22%20y%3D%2212%22%20width%3D%2230%22%20height%3D%2240%22/%3E%3Crect%20x%3D%227%22%20y%3D%226%22%20width%3D%2210%22%20height%3D%2252%22%20rx%3D%225%22/%3E%3Crect%20x%3D%2247%22%20y%3D%226%22%20width%3D%2210%22%20height%3D%2252%22%20rx%3D%225%22/%3E%3C/g%3E%3C/svg%3E">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="theme-color" content="#2b3846">
+<title>Spool shelf</title>
+<meta name="claude:search" content="A 3D printing filament inventory tracker. Add and edit spools, pick plastic or cardboard empty spool weights by brand, and work out grams remaining from a scale reading.">
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;600&family=Barlow+Semi+Condensed:wght@700&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<style>
+:root{--bg:#eef1f4;--card:#fff;--ink:#18222d;--mute:#5b6877;--line:#cfd6de;--act:#1657c4;--on:#fff;color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0);padding-bottom:env(safe-area-inset-bottom,0)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#131a22;--card:#1d2732;--ink:#e9eef4;--mute:#9dabba;--line:#34424f;--act:#7fb0ff;--on:#0c1420;color-scheme:dark}}
+:root[data-theme=dark]{--bg:#131a22;--card:#1d2732;--ink:#e9eef4;--mute:#9dabba;--line:#34424f;--act:#7fb0ff;--on:#0c1420;color-scheme:dark}
+*{box-sizing:border-box}html{scroll-padding-top:env(safe-area-inset-top,0)}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 Barlow,system-ui,sans-serif}
+main{max-width:40rem;margin:auto;padding:1rem}
+h1{font:700 2.2rem 'Barlow Semi Condensed',sans-serif;margin:.5rem 0 0}
+p{color:var(--mute);margin:.2rem 0 1rem}
+input,select,button{font:inherit;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:.65rem;width:100%}
+button{cursor:pointer;width:auto}.primary{background:var(--act);color:var(--on);border-color:var(--act);font-weight:600}
+.bar{display:flex;gap:.5rem;margin-bottom:.75rem}.bar button{white-space:nowrap}
+.spool{display:flex;gap:1rem;align-items:center;width:100%;text-align:left;border:0;border-bottom:1px solid var(--line);border-radius:0;background:none;padding:.8rem 0}
+.ring{flex:none;width:4.5rem;text-align:center;color:var(--mute);font-size:.85rem}
+.ring svg{display:block;width:100%;height:auto}
+.grow{flex:1;min-width:0}.grow small{display:block;color:var(--mute)}
+.g{font:700 1.5rem 'Barlow Semi Condensed',sans-serif}
+form{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:1rem;margin-bottom:1rem}
+label{display:block;margin-bottom:.7rem;font-weight:600}label>*{display:block;margin-top:.25rem;font-weight:400}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:.6rem}
+input[type=color]{height:2.9rem;padding:.2rem}
+#opts{display:flex;flex-wrap:wrap;gap:.4rem;margin-bottom:.7rem}
+#opts button[aria-pressed=true]{background:var(--act);color:var(--on)}
+[hidden]{display:none!important}
+#low{border:2px solid #d9701a;border-radius:12px;padding:.75rem 1rem;margin-bottom:.75rem}#low p{color:var(--ink);margin:0}
+.tag{color:#c25a00;font-weight:600}
+</style></head><body><main>
+<h1>Spool shelf</h1>
+<p id="status" role="status">Loading your spools…</p>
+<form id="login" hidden>
+<label id="emailrow">Email<input id="email" type="email" autocomplete="username" required></label>
+<label>Password<input id="pass" type="password" autocomplete="current-password" minlength="8" required></label>
+<div class="bar" style="flex-wrap:wrap"><button class="primary" id="signin">Sign in</button><button type="button" id="signup">Create account</button><button type="button" id="forgot">Forgot password</button></div>
+</form>
+<div id="app" hidden>
+<div class="bar"><button type="button" id="signout">Sign out</button><button type="button" id="backup">Download backup</button><button type="button" id="csvout">Spools CSV</button></div>
+<nav id="tabs" class="bar" style="flex-wrap:wrap"></nav>
+<div id="fil">
+<div class="bar" style="flex-wrap:wrap"><label style="margin:0">Import a CSV file<input type="file" id="file" accept=".csv,.tsv,.txt,text/csv"></label><button type="button" id="template">Get template</button></div>
+<div id="imp" hidden><div id="impinfo"></div><div class="bar"><button type="button" class="primary" id="impsave">Import spools</button><button type="button" id="impcancel">Cancel</button></div></div>
+<div class="bar"><input id="q" type="search" placeholder="Search brand, material, color" aria-label="Search"><button id="add" class="primary" disabled>Add spool</button></div>
+<div id="low" hidden></div>
+<label>Warn me when a spool is under (g)<input id="limit" type="number" min="0" value="200"></label>
+<div class="two" style="margin-bottom:.75rem">
+<select id="sort" aria-label="Sort spools"><option value="brand">Sort by brand</option><option value="material">Sort by material</option><option value="cname">Sort by color</option><option value="low">Least left first</option><option value="high">Most left first</option></select>
+<select id="fm" aria-label="Filter by material"></select>
+<select id="fb" aria-label="Filter by brand"></select>
+<select id="fc" aria-label="Filter by color"></select>
+</div>
+<div class="bar"><button id="addp" class="primary" disabled>Add print</button></div>
+<form id="pf" hidden>
+<label>Print name<input id="pname" required></label>
+<div id="rows"></div>
+<div class="bar"><button type="button" id="more">Add another filament</button></div>
+<div id="hrows"></div>
+<div class="bar"><button type="button" id="hmore">Add hardware used</button></div>
+<p id="perr" role="alert"></p>
+<div class="bar"><button class="primary" id="psave">Save print</button><button type="button" id="pcancel">Cancel</button><button type="button" id="pdel" hidden>Delete print</button></div>
+</form>
+<form id="f" hidden>
+<div id="presets" class="bar" style="flex-wrap:wrap"></div>
+<div class="two">
+<label>Brand<input name="brand" list="brands" required autocomplete="off"></label>
+<label>Material<input name="material" list="mats" required></label>
+<label>Color name<input name="cname"></label>
+<label>Color<input name="hex" type="color" value="#2a6fdb"></label>
+</div>
+<datalist id="brands"></datalist><datalist id="mats"><option>PLA<option>PLA+<option>PETG<option>ABS<option>ASA<option>TPU</datalist>
+<div id="opts"></div>
+<div class="two">
+<label>Empty spool (g)<input name="tare" type="number" min="0" step="1" required></label>
+<label>Spool type<select name="type"><option>Plastic<option>Cardboard<option>Refill / other</select></label>
+<label>Full filament (g)<input name="full" type="number" min="1" value="1000" required></label>
+<label>Scale reading (g)<input name="gross" type="number" min="0" placeholder="Spool + filament"></label>
+</div>
+<label>Filament left (g)<input name="left" type="number" min="0" value="1000" required></label>
+<label>Price paid for a full spool ($)<input name="price" type="number" min="0" step="0.01"></label>
+<label>Notes<input name="notes"></label>
+<div class="bar"><button class="primary" id="save">Save spool</button><button type="button" id="cancel">Cancel</button><button type="button" id="dup">Duplicate</button><button type="button" id="del">Delete</button></div>
+</form>
+<div id="list"></div>
+<h2>Prints</h2>
+<div id="prints"><p>No prints yet.</p></div>
+</div>
+<div id="extra"></div>
+</div>
+</main>
+<script>
+const W={"Bambu Lab":[["Plastic",250]],"eSUN":[["Plastic",224],["Cardboard",160]],"Sunlu":[["Plastic",133,"light"],["Plastic",220,"older black"],["Cardboard",148]],"Creality":[["Cardboard",170],["Plastic",140,"light"],["Plastic",187,"black"]],"Make Market":[["",171]],"Hobby Lobby":[["",167]],"3DHOJOR":[["Cardboard",160],["Cardboard",175,"Silk"]],"Polymaker":[["Cardboard",140]],"Overture":[["Plastic",237],["Cardboard",165]],"Hatchbox":[["Plastic",225]],"Prusament":[["Plastic",201],["Plastic",278,"NFC tag"]],"Elegoo":[["Cardboard",155]],"Inland":[["Plastic",225],["Cardboard",142]]};
+const $=s=>document.querySelector(s),f=$('#f'),el=f.elements;
+let spools=[],db,base,editing=null;
+const norm=s=>s.trim().toLowerCase();
+const say=t=>$('#status').textContent=t;
+function node(tag,cls,text){const n=document.createElement(tag);if(cls)n.className=cls;if(text!=null)n.textContent=text;return n}
+function render(){
+ const q=norm($('#q').value),list=$('#list');list.replaceChildren();
+ const pick={material:$('#fm'),brand:$('#fb'),cname:$('#fc')};
+ for(const [k,sel] of Object.entries(pick)){
+  const was=sel.value,vals=new Map(spools.filter(s=>s[k]).map(s=>[norm(s[k]),s[k]]));
+  sel.replaceChildren(new Option({material:'All materials',brand:'All brands',cname:'All colors'}[k],''),...[...vals].sort().map(([v,t])=>new Option(t,v)));
+  sel.value=vals.has(was)?was:'';
+ }
+ const limit=Number($('#limit').value)||0,low=spools.filter(s=>s.left<limit).sort((a,b)=>a.left-b.left),box=$('#low');
+ box.hidden=!low.length;box.replaceChildren(node('strong','',`Running low (${low.length})`),...low.map(s=>node('p','',`${s.brand} ${s.material} ${s.cname}: ${s.left} g`)));
+ const how=$('#sort').value,text=s=>[s[how]||'',s.brand,s.material].join(' ');
+ const shown=spools.filter(s=>norm([s.brand,s.material,s.cname,s.notes].join(' ')).includes(q)).filter(s=>Object.entries(pick).every(([k,sel])=>!sel.value||norm(s[k]||'')==sel.value)).sort((a,b)=>how=='low'?a.left-b.left:how=='high'?b.left-a.left:text(a).localeCompare(text(b)));
+ for(const s of shown){
+  const b=node('button','spool'),r=node('span','ring'),m=node('span','grow');
+  const hex=/^#[0-9a-f]{6}$/i.test(s.hex)?s.hex:'#888888',pct=Math.max(0,Math.min(100,s.left/s.full*100));
+  const h=pct*.48,n=Math.round(pct);
+  r.innerHTML=`<svg viewBox="0 0 64 64" role="img" aria-label="${n}% left"><rect width="64" height="64" rx="10" fill="#2b3846"/><rect x="13" y="${56-h}" width="38" height="${h}" fill="${hex}"/><g fill="none" stroke="#fff" stroke-width="2.5"><rect x="13" y="8" width="38" height="48"/><rect x="5" y="4" width="8" height="56" rx="4"/><rect x="51" y="4" width="8" height="56" rx="4"/></g><text x="32" y="37" text-anchor="middle" font-size="15" font-weight="700" fill="#fff" stroke="#000" stroke-width="3" paint-order="stroke">${n}%</text></svg>`;
+  m.append(node('strong','',`${s.brand} ${s.material}`),node('small','',[s.cname,`${s.type}, ${s.tare} g empty`].filter(Boolean).join(', ')));
+  if(s.left<limit)m.append(node('small','tag','Running low'));
+  b.append(r,m,node('span','g',s.left+' g'));b.onclick=()=>open(s);list.append(b);
+ }
+ if(!shown.length)list.append(node('p','',spools.length?'No spools match your search or filters.':'No spools yet. Tap Add spool to start your shelf.'));
+ if(base)say(`${spools.length} spool${spools.length==1?'':'s'}, ${(spools.reduce((t,s)=>t+Number(s.left),0)/1000).toFixed(2)} kg on hand`);
+}
+function options(){
+ const name=norm(el.brand.value),key=Object.keys(W).find(k=>norm(k)==name),box=$('#opts');box.replaceChildren();
+ const all=(W[key]||[]).map(o=>[...o]);
+ for(const s of spools)if(norm(s.brand)==name&&!all.some(o=>o[0]==s.type&&o[1]==s.tare))all.push([s.type,Number(s.tare),'yours']);
+ for(const [type,g,note] of all){
+  const b=node('button','',`${type||'Spool'} ${g} g${note?' ('+note+')':''}`);b.type='button';
+  b.setAttribute('aria-pressed',(!type||el.type.value==type)&&Number(el.tare.value)==g);
+  b.onclick=()=>{if(type)el.type.value=type;el.tare.value=g;calc();options()};box.append(b);
+ }
+ if(name&&!all.length)box.append(node('p','','No saved weight for this brand. Weigh an empty spool and enter it below; it will be offered next time.'));
+}
+function calc(){if(el.gross.value!==''&&el.tare.value!=='')el.left.value=Math.max(0,Math.round(el.gross.value-el.tare.value))}
+function open(s){
+ if(!base)return;editing=s;f.reset();$('#opts').replaceChildren();
+ if(s)for(const k of ['brand','material','cname','hex','tare','type','full','left','price','notes'])el[k].value=s[k]??'';
+ $('#del').hidden=$('#dup').hidden=!s;$('#dup').disabled=false;$('#del').textContent='Delete';f.hidden=false;options();f.scrollIntoView();
+}
+el.brand.oninput=options;el.type.onchange=options;el.gross.oninput=calc;el.tare.oninput=()=>{calc();options()};
+$('#q').oninput=render;for(const id of ['sort','fm','fb','fc'])$('#'+id).onchange=render;
+$('#limit').oninput=render;$('#limit').onchange=async()=>{try{await db.doc(base+'/lists/settings/main').set({limit:Number($('#limit').value)||0})}catch(e){say('Could not save the warning amount.')}};$('#add').onclick=()=>open(null);$('#cancel').onclick=()=>f.hidden=true;
+f.onsubmit=async e=>{e.preventDefault();
+ const id=editing?editing.id:'s'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+ const d={id};for(const k of ['brand','material','cname','hex','type','notes'])d[k]=el[k].value.trim();
+ for(const k of ['tare','full','left','price'])d[k]=Number(el[k].value);
+ $('#save').disabled=true;
+ try{await db.doc(base+'/'+id).set(d);f.hidden=true}catch(err){say('Could not save. Check your connection and try again.')}
+ $('#save').disabled=false;
+};
+$('#del').onclick=async()=>{const b=$('#del');if(b.textContent=='Delete'){b.textContent='Tap again to delete';return}
+ try{await db.doc(base+'/'+editing.id).delete();f.hidden=true}catch(e){say('Could not delete. Try again.')}};
+const newId=()=>'s'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+$('#dup').onclick=async()=>{const b=$('#dup');b.disabled=true;const id=newId();
+ try{await db.doc(base+'/'+id).set({...editing,id,left:editing.full});f.hidden=true}catch(e){say('Could not duplicate. Try again.');b.disabled=false}};
+const pf=$('#pf'),rows=$('#rows'),perr=$('#perr'),psave=$('#psave'),pdel=$('#pdel');
+let printing=null,kept=[];
+const spoolFor=i=>spools.find(x=>i.id?x.id==i.id:`${x.brand} ${x.material} ${x.cname}`.trim()==i.name);
+function row(item){
+ const r=node('div','two'),s=node('select'),g=node('input'),a=node('label','','Filament'),b=node('label','','Grams used'),rm=node('button','','Remove filament');
+ s.required=true;s.append(new Option('Choose a spool',''),...spools.map(x=>new Option(`${x.brand} ${x.material} ${x.cname} (${x.left} g)`,x.id)));
+ g.type='number';g.min='0.1';g.step='any';g.required=true;rm.type='button';rm.onclick=()=>r.remove();
+ if(item){s.value=spoolFor(item).id;g.value=item.g}
+ a.append(s);b.append(g);r.append(a,b,rm);rows.append(r);
+}
+const hrows=$('#hrows'),stock={hardware:[]},round=n=>Math.round(n*100)/100;
+let keptHw=[];
+function hrow(item){
+ const r=node('div','two'),s=node('select'),g=node('input'),a=node('label','','Hardware'),b=node('label','','How many'),rm=node('button','','Remove hardware');
+ s.required=true;s.append(new Option('Choose hardware',''),...stock.hardware.map(x=>new Option(`${x.name} (${x.qty} left)`,x.id)));
+ g.type='number';g.min='1';g.step='1';g.required=true;rm.type='button';rm.onclick=()=>r.remove();
+ if(item){s.value=item.id;g.value=item.n}
+ a.append(s);b.append(g);r.append(a,b,rm);hrows.append(r);
+}
+$('#hmore').onclick=()=>{if(stock.hardware.length){hrow()}else perr.textContent='Add items on the Hardware tab first.'};
+function openPrint(p){
+ printing=p;pf.reset();rows.replaceChildren();hrows.replaceChildren();kept=[];keptHw=[];psave.disabled=pdel.disabled=false;pdel.hidden=!p;pdel.textContent='Delete print';
+ if(p){$('#pname').value=p.name;for(const i of p.items)spoolFor(i)?row(i):kept.push(i);for(const h of p.hw||[])stock.hardware.some(x=>x.id==h.id)?hrow(h):keptHw.push(h)}else row();
+ const gone=[...kept,...keptHw].map(i=>i.name);
+ perr.textContent=gone.length?`${gone.join(', ')} was deleted, so that amount stays as it is.`:'';
+ pf.hidden=false;pf.scrollIntoView();
+}
+$('#addp').onclick=()=>openPrint(null);$('#more').onclick=()=>row();$('#pcancel').onclick=()=>pf.hidden=true;
+async function commit(next,nextHw){
+ const updates=[];
+ const plan=(list,was,now,find,key,field,label)=>{
+  const change=new Map();
+  for(const i of was){const x=find(i);if(x)change.set(x.id,(change.get(x.id)||0)-i[key])}
+  for(const i of now){const x=find(i);if(x)change.set(x.id,(change.get(x.id)||0)+i[key])}
+  for(const [id,d] of change){
+   if(!d)continue;const x=list.find(v=>v.id==id),have=Number(x[field]),name=label(x);
+   if(d>have){perr.textContent=`Only ${have}${field=='left'?' g':''} of ${name} left.`;return false}
+   const value=Math.max(0,round(have-d));
+   updates.push({path:(field=='left'?base:base+'/lists/hardware')+'/'+id,patch:{[field]:field=='qty'?String(value):value},name});
+  }
+  return true;
+ };
+ const findHw=i=>stock.hardware.find(x=>x.id==i.id);
+ if(!plan(spools,printing?printing.items:[],next||[],spoolFor,'g','left',x=>`${x.brand} ${x.material} ${x.cname}`.trim()))return;
+ if(!plan(stock.hardware,printing?.hw||[],nextHw||[],findHw,'n','qty',x=>x.name))return;
+ psave.disabled=pdel.disabled=true;const done=[];
+ try{
+  for(const u of updates){await db.doc(u.path).update(u.patch);done.push(u.name)}
+  const t=printing?printing.t:Date.now(),key=printing?printing.key:'p'+t,ref=db.doc(base+'/lists/prints/'+key);
+  if(next)await ref.set({name:$('#pname').value.trim(),t,items:next,hw:nextHw});else await ref.delete();
+  pf.hidden=true;
+ }catch(x){
+  perr.textContent=done.length?`Only partly saved. Already changed: ${done.join(', ')}. Cancel, then check those amounts before trying again.`:'Could not save. Check your connection and try again.';
+  if(!done.length)psave.disabled=pdel.disabled=false;
+ }
+}
+function gather(box,key){
+ const use=new Map();
+ for(const r of box.children){const id=r.querySelector('select').value;use.set(id,(use.get(id)||0)+Number(r.querySelector('input').value))}
+ return [...use].map(([id,v])=>({id,[key]:v}));
+}
+function priced(i){
+ const s=spools.find(x=>x.id==i.id),old=printing?.items.find(o=>o.id==i.id);
+ const rate=old&&old.cost!=null?old.cost/old.g:s&&s.price?s.price/s.full:null;
+ return s&&{...i,name:`${s.brand} ${s.material} ${s.cname}`.trim(),...(rate==null?{}:{cost:round(rate*i.g)})};
+}
+pf.onsubmit=e=>{e.preventDefault();
+ const next=gather(rows,'g').map(priced),hw=gather(hrows,'n').map(h=>{const x=stock.hardware.find(v=>v.id==h.id);return x&&{...h,name:x.name}});
+ if(next.includes(undefined)||hw.includes(undefined)){perr.textContent='Something you chose was deleted. Cancel and try again.';return}
+ if(!next.length&&!kept.length){perr.textContent='Add at least one filament.';return}
+ commit([...next,...kept],[...hw,...keptHw]);
+};
+pdel.onclick=()=>{if(pdel.textContent=='Delete print'){pdel.textContent='Tap again: delete and return items';return}commit(null,null)};
+function history(snap){
+ const box=$('#prints'),all=snap.docs.map(x=>({...x.data(),key:x.id})).sort((a,b)=>b.t-a.t);box.replaceChildren();
+ for(const p of all){
+  const n=node('button','spool'),m=node('span','grow');n.type='button';
+  const used=[...p.items.map(i=>i.name+' '+i.g+' g'),...(p.hw||[]).map(h=>h.n+' × '+h.name)].join(', ');
+  const priced=p.items.filter(i=>i.cost!=null),cost=priced.length?`Filament cost $${priced.reduce((t,i)=>t+i.cost,0).toFixed(2)}${priced.length<p.items.length?' (some spools have no price)':''}`:'';
+  m.append(node('strong','',p.name),node('small','',`${new Date(p.t).toLocaleDateString()}: ${used}`));if(cost)m.append(node('small','',cost));
+  n.append(m,node('span','','Edit'));n.onclick=()=>openPrint(p);box.append(n);
+ }
+ if(!all.length)box.append(node('p','','No prints yet.'));
+}
+for(const name of ['Sunlu','Creality','Make Market','Hobby Lobby','3DHOJOR']){
+ const b=node('button','',name);b.type='button';
+ b.onclick=()=>{el.brand.value=name;el.tare.value='';options()};$('#presets').append(b);
+}
+const SECTIONS={hardware:['Hardware','hardware item',[['name','Name'],['kind','Kind',['Magnet','Switch','Heat-set insert','Screw or nut','Bearing','Lighting','Keychain part','Spring','Other']],['size','Size or type'],['qty','Quantity','number'],['notes','Notes']]],
+ printers:['Printers','printer',[['name','Name'],['model','Model'],['nozzle','Nozzle size'],['notes','Notes']]],
+ multi:['Multi-color','multi-color system',[['name','Name'],['model','Model'],['slots','Number of slots','number'],['printer','Used with printer'],['notes','Notes']]]};
+const panels={fil:$('#fil')},watchers=[];
+function show(key){for(const k in panels){panels[k].hidden=k!=key;$('#tab-'+k).className=k==key?'primary':''}}
+function tab(key,title){const b=node('button','',title);b.type='button';b.id='tab-'+key;b.onclick=()=>show(key);$('#tabs').append(b)}
+tab('fil','Filament');
+for(const [key,[title,one,fields]] of Object.entries(SECTIONS)){
+ tab(key,title);
+ const box=panels[key]=node('div'),add=node('button','primary','Add '+one),form=node('form'),err=node('p'),list=node('div'),inputs={};
+ add.type='button';add.disabled=true;form.hidden=true;list.append(node('p','','Loading…'));
+ for(const [id,label,type] of fields){
+  const l=node('label','',label),i=node(Array.isArray(type)?'select':'input');
+  if(Array.isArray(type))i.append(...type.map(t=>new Option(t)));else if(type){i.type=type;i.min='0';i.step='1';i.required=true}
+  if(id=='name')i.required=true;
+  inputs[id]=i;l.append(i);form.append(l);
+ }
+ const bar=node('div','bar'),save=node('button','primary','Save'),cancel=node('button','','Cancel'),del=node('button','','Delete');
+ cancel.type=del.type='button';bar.append(save,cancel,del);form.append(bar,err);
+ let path,current,pickRow;
+ if(key=='hardware'){
+  const common={'Magnet':['5x2 mm','6x2 mm','6x3 mm','8x3 mm','10x2 mm','10x3 mm'],'Heat-set insert':['M2','M2.5','M3','M4','M5'],'Screw or nut':['M2 screws','M3 x 8 mm screws','M3 x 12 mm screws','M3 x 20 mm screws','M4 screws','M3 nuts','M3 washers'],'Bearing':['608'],'Switch':['MX Red (linear) switch','MX Black (linear) switch','MX Brown (tactile) switch','MX Blue (clicky) switch','MX Clear (tactile) switch','MX Silent Red (linear) switch','MX Speed Silver (linear) switch','Gateron Yellow (linear) switch','Other mechanical key switch','Limit switch','Rocker switch','Reed switch'],'Lighting':['LED tea light','LED strip'],'Keychain part':['Key ring','Lobster clasp'],'Spring':['Small spring assortment']};
+  const pick=node('select');pickRow=node('label','','Common hardware');pickRow.append(pick);form.prepend(pickRow);
+  pick.append(new Option('Choose one, or type your own below',''));
+  for(const [kind,sizes] of Object.entries(common))for(const size of sizes)pick.append(new Option(`${kind}: ${size}`,kind+'|'+size));
+  pick.onchange=()=>{if(!pick.value)return;const [kind,size]=pick.value.split('|');inputs.kind.value=kind;inputs.size.value=size;inputs.name.value=`${size} ${kind.toLowerCase()}`;if(['Screw or nut','Switch','Lighting','Keychain part','Spring'].includes(kind))inputs.name.value=size;inputs.qty.focus()};
+ }
+ const open=item=>{current=item;form.reset();if(pickRow)pickRow.hidden=!!item;err.textContent='';if(item)for(const id in inputs)inputs[id].value=item[id]??'';del.hidden=!item;del.textContent='Delete';save.disabled=false;form.hidden=false;form.scrollIntoView()};
+ add.onclick=()=>open(null);cancel.onclick=()=>form.hidden=true;
+ form.onsubmit=async e=>{e.preventDefault();
+  const id=current?current.id:'i'+Date.now().toString(36),d={id};for(const k in inputs)d[k]=inputs[k].value.trim();
+  save.disabled=true;
+  try{await db.doc(path+'/'+id).set(d);form.hidden=true}catch(x){err.textContent='Could not save. Check your connection and try again.'}
+  save.disabled=false;
+ };
+ del.onclick=async()=>{if(del.textContent=='Delete'){del.textContent='Tap again to delete';return}
+  try{await db.doc(path+'/'+current.id).delete();form.hidden=true}catch(x){err.textContent='Could not delete. Try again.'}};
+ box.append(add,form,list);$('#extra').append(box);
+ watchers.push(root=>{path=root+'/lists/'+key;db.collection(path).onSnapshot(snap=>{
+  add.disabled=false;list.replaceChildren();stock[key]=snap.docs.map(x=>x.data());
+  for(const item of snap.docs.map(x=>x.data()).sort((a,b)=>a.name.localeCompare(b.name))){
+   const b=node('button','spool'),m=node('span','grow');b.type='button';
+   m.append(node('strong','',item.name),node('small','',fields.filter(([id])=>id!='name'&&id!='qty'&&item[id]).map(([id,label])=>label+': '+item[id]).join(', ')));
+   b.append(m);if(item.qty!=null)b.append(node('span','g','×'+item.qty));b.onclick=()=>open(item);list.append(b);
+  }
+  if(!snap.docs.length)list.append(node('p','','Nothing here yet.'));
+ },()=>list.replaceChildren(node('p','','Could not load this section. Reopen the page to try again.')))});
+}
+show('fil');
+/*IMPORT*/
+function parseCSV(text){
+ text=text.replace(/^\uFEFF/,'');const first=text.split(/\r?\n/)[0];
+ const d=[',',';','\t'].sort((a,b)=>first.split(b).length-first.split(a).length)[0];
+ const out=[];let row=[],v='',quoted=false;
+ for(let i=0;i<text.length;i++){const c=text[i];
+  if(quoted){if(c=='"'){if(text[i+1]=='"'){v+='"';i++}else quoted=false}else v+=c}
+  else if(c=='"'&&!v)quoted=true;else if(c==d){row.push(v);v=''}
+  else if(c=='\n'){row.push(v);out.push(row);row=[];v=''}else if(c!='\r')v+=c}
+ row.push(v);out.push(row);return out.filter(r=>r.some(x=>x.trim()));
+}
+const ALIAS={brand:['brand','manufacturer','vendor','make'],material:['material','filamenttype','filament','type'],cname:['color','colour','colorname','colourname'],hex:['hex','colorhex','hexcode','rgb','hexcolor'],tare:['emptyspool','emptyspoolweight','spoolweight','tare','tareweight'],type:['spooltype','spoolmaterial'],full:['fullweight','fullfilament','netweight','initialweight','totalweight'],left:['left','filamentleft','remaining','remainingweight','gramsleft','gramsremaining','weightleft','grams','weight'],price:['price','cost','pricepaid'],notes:['notes','note','comment','comments'],qty:['qty','quantity','count','spools']};
+const COLORS={black:'#111111',white:'#ffffff',gray:'#808080',grey:'#808080',silver:'#c0c0c0',red:'#d32f2f',orange:'#f57c00',yellow:'#fbd000',green:'#2e7d32',blue:'#1e63d6',purple:'#7b3fb3',pink:'#ec6aa0',brown:'#795548',gold:'#c9a227'};
+function grams(v){const n=parseFloat(String(v).replace(/,/g,''));return isNaN(n)?null:/kg/i.test(v)?n*1000:n}
+function readSpools(text){
+ const [head,...body]=parseCSV(text);if(!head)return{items:[],skipped:0,cols:[]};
+ const keys=head.map(h=>h.toLowerCase().replace(/\(.*?\)|[^a-z]/g,'')),col={};
+ for(const [f,names] of Object.entries(ALIAS)){const n=names.find(n=>keys.includes(n));if(n)col[f]=keys.indexOf(n)}
+ const items=[];let skipped=0;
+ for(const r of body){
+  const get=f=>col[f]==null?'':(r[col[f]]||'').trim();
+  let brand=get('brand');const material=get('material');
+  if(!brand||!material){skipped++;continue}
+  brand=Object.keys(W).find(k=>norm(k)==norm(brand))||brand;
+  const t=get('type'),type=/card/i.test(t)?'Cardboard':/plast/i.test(t)?'Plastic':t?'Refill / other':'';
+  const preset=(W[brand]||[]).find(p=>!type||!p[0]||p[0]==type);
+  const full=grams(get('full'))||1000,raw=get('left');
+  let left=raw.endsWith('%')?full*parseFloat(raw)/100:grams(raw);if(left==null||isNaN(left))left=full;
+  const cname=get('cname'),hx=get('hex').replace('#','');
+  const word=Object.keys(COLORS).find(c=>norm(cname).includes(c));
+  const d={brand,material,cname,hex:/^[0-9a-f]{6}$/i.test(hx)?'#'+hx:COLORS[word]||'#888888',type:type||(preset&&preset[0])||'Plastic',tare:grams(get('tare'))??(preset?preset[1]:0),full,left:Math.max(0,Math.round(left*10)/10),price:parseFloat(get('price').replace(/[$,]/g,''))||0,notes:get('notes')};
+  for(let n=Math.min(100,Math.max(1,parseInt(get('qty'))||1));n--;)items.push({...d});
+ }
+ return{items,skipped,cols:Object.keys(col)};
+}
+/*END*/
+const imp=$('#imp'),same=s=>[s.brand,s.material,s.cname,s.left].join('|').toLowerCase();
+let pending=[];
+$('#file').onchange=async e=>{
+ const file=e.target.files[0];if(!file)return;
+ const {items,skipped}=readSpools(await file.text());e.target.value='';
+ const have=new Set(spools.map(same));pending=items.filter(i=>!have.has(same(i)));
+ const dup=items.length-pending.length,noTare=pending.filter(i=>!i.tare).length;
+ const lines=[`${pending.length} spool${pending.length==1?'':'s'} ready to import.`];
+ if(dup)lines.push(`${dup} already on your shelf, so they are left out.`);
+ if(skipped)lines.push(`${skipped} row(s) skipped for missing a brand or material.`);
+ if(noTare)lines.push(`${noTare} have no empty spool weight. Edit them later.`);
+ if(!items.length&&!skipped)lines.push('Make sure the first row has headings, including Brand and Material.');
+ $('#impinfo').replaceChildren(...lines.map(t=>node('p','',t)),...pending.slice(0,8).map(i=>node('p','',`${i.brand} ${i.material} ${i.cname}: ${i.left} g left, ${i.tare} g ${i.type} spool`)));
+ $('#impsave').disabled=!pending.length;imp.hidden=false;
+};
+$('#impcancel').onclick=()=>imp.hidden=true;
+$('#impsave').onclick=async()=>{
+ $('#impsave').disabled=true;const t=Date.now().toString(36);
+ const r=await sb.from('spool_docs').insert(pending.map((d,n)=>{const id='s'+t+'-'+n;return{user_id:uid,parent:base,id,data:{id,...d}}}));
+ if(r.error){$('#impinfo').prepend(node('p','','Nothing was imported. Check your connection and try again.'));$('#impsave').disabled=false;return}
+ imp.hidden=true;await refresh(base);
+};
+$('#template').onclick=()=>{
+ const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['Brand,Material,Color,Hex,Spool type,Empty spool,Full weight,Remaining,Quantity,Price,Notes\nSunlu,PLA,Black,#111111,Cardboard,148,1000,750,1,19.99,\n'],{type:'text/csv'}));
+ a.download='spool-template.csv';a.click();
+};
+function save(name,text,type){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type}));a.download=name;a.click()}
+const today=()=>new Date().toLocaleDateString('en-CA');
+$('#backup').onclick=async()=>{
+ try{const all=[];for(let from=0;;from+=1000){const rows=ok(await sb.from('spool_docs').select('parent,id,data').order('parent').order('id').range(from,from+999));all.push(...rows);if(rows.length<1000)break}
+  save(`spool-shelf-backup-${today()}.json`,JSON.stringify(all,null,1),'application/json');
+ }catch(e){say('Could not make the backup. Try again.')}
+};
+$('#csvout').onclick=()=>{
+ const cell=v=>{let t=String(v??'');if(/^[=+\-@]/.test(t))t="'"+t;return '"'+t.replace(/"/g,'""')+'"'};
+ const cols=[['Brand','brand'],['Material','material'],['Color','cname'],['Hex','hex'],['Spool type','type'],['Empty spool','tare'],['Full weight','full'],['Remaining','left'],['Price','price'],['Notes','notes']];
+ save(`spools-${today()}.csv`,[cols.map(c=>c[0]),...spools.map(s=>cols.map(c=>s[c[1]]))].map(r=>r.map(cell).join(',')).join('\n'),'text/csv');
+};
+$('#brands').append(...Object.keys(W).map(k=>new Option(k)));
+const sb=window.supabase.createClient('https://ylmkpwzsmkxlrmzxonqb.supabase.co','sb_publishable_qa0DGRBl71kMLk_e8uXTBQ_aRvzh5tL');
+let uid,recovering=false;
+const subs=[];
+const ok=r=>{if(r.error)throw r.error;return r.data};
+async function load(sub){
+ try{const rows=ok(await sb.from('spool_docs').select('id,data').eq('parent',sub.path));
+  sub.next({docs:rows.map(r=>({id:r.id,data:()=>r.data}))})}
+ catch(e){sub.fail(e)}
+}
+const refresh=path=>Promise.all(subs.filter(x=>!path||x.path==path).map(load));
+const store={
+ collection:path=>({onSnapshot(next,fail){const sub={path,next,fail};subs.push(sub);load(sub)}}),
+ doc(full){
+  const cut=full.lastIndexOf('/'),parent=full.slice(0,cut),id=full.slice(cut+1),match={parent,id};
+  const set=async data=>{ok(await sb.from('spool_docs').upsert({user_id:uid,parent,id,data}));await refresh(parent)};
+  return {set,
+   update:async part=>{const row=ok(await sb.from('spool_docs').select('data').match(match).single());await set({...row.data,...part})},
+   delete:async()=>{ok(await sb.from('spool_docs').delete().match(match));await refresh(parent)}};
+ }
+};
+function start(user){
+ if(uid)return;uid=user.id;db=store;
+ $('#login').hidden=true;$('#app').hidden=false;say('Loading your spools\u2026');
+ const path='data/users/'+uid;
+ watchers.forEach(w=>w(path));
+ db.collection(path+'/lists/settings').onSnapshot(snap=>{const d=snap.docs[0]?.data();if(d){$('#limit').value=d.limit;render()}},()=>{});
+ db.collection(path+'/lists/prints').onSnapshot(history,()=>$('#prints').replaceChildren(node('p','','Could not load prints.')));
+ db.collection(path).onSnapshot(snap=>{base=path;$('#add').disabled=false;$('#addp').disabled=false;spools=snap.docs.map(x=>({...x.data()}));render()},
+  ()=>say('Could not load your spools. Reload the page to try again.'));
+}
+function showLogin(msg){$('#app').hidden=true;$('#login').hidden=false;say(msg)}
+sb.auth.onAuthStateChange((event,session)=>setTimeout(()=>{
+ if(event=='SIGNED_OUT'){if(uid)location.reload();return}
+ if(event=='PASSWORD_RECOVERY'){recovering=true;$('#emailrow').hidden=$('#signup').hidden=$('#forgot').hidden=true;$('#email').required=false;$('#signin').textContent='Save new password';showLogin('Enter a new password.');return}
+ if(recovering)return;
+ if(session)start(session.user);else showLogin('Sign in to see your spools.');
+}));
+const creds=()=>({email:$('#email').value.trim(),password:$('#pass').value});
+const back=location.origin+location.pathname;
+$('#login').onsubmit=async e=>{e.preventDefault();
+ if(recovering){const r=await sb.auth.updateUser({password:$('#pass').value});if(r.error)say(r.error.message);else location.replace(back);return}
+ const r=await sb.auth.signInWithPassword(creds());if(r.error)say(r.error.message);
+};
+$('#signup').onclick=async()=>{if(!$('#login').reportValidity())return;
+ const r=await sb.auth.signUp({...creds(),options:{emailRedirectTo:back}});
+ say(r.error?r.error.message:r.data.session?'Account created.':'Check your email for a confirmation link, then sign in.');
+};
+$('#forgot').onclick=async()=>{if(!$('#email').reportValidity())return;
+ const r=await sb.auth.resetPasswordForEmail($('#email').value.trim(),{redirectTo:back});
+ say(r.error?r.error.message:'Check your email for a reset link.');
+};
+$('#signout').onclick=()=>sb.auth.signOut();
+addEventListener('focus',()=>{if(uid)refresh()});
+</script></body></html>
