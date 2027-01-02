@@ -10,6 +10,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;600&family=Barlow+Semi+Condensed:wght@700&display=swap" rel="stylesheet">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
 <style>
 :root{--bg:#eef1f4;--card:#fff;--ink:#18222d;--mute:#5b6877;--line:#cfd6de;--act:#1657c4;--on:#fff;color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0);padding-bottom:env(safe-area-inset-bottom,0)}
 @media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#131a22;--card:#1d2732;--ink:#e9eef4;--mute:#9dabba;--line:#34424f;--act:#7fb0ff;--on:#0c1420;color-scheme:dark}}
@@ -55,6 +56,32 @@ label input[type=checkbox]{display:inline;width:auto;margin-right:.4rem}
 #labels .bar{width:100%}#labels button{color:#000;background:#eee}.lab{border:1px dashed #999;padding:6px;text-align:center;width:150px;font-size:12px;break-inside:avoid}
 body.labeling main{display:none}@media print{.noprint{display:none!important}#labels{position:static;padding:0}}
 .swatches{display:grid;grid-template-columns:repeat(auto-fill,minmax(5.5rem,1fr));gap:.5rem}.sw{display:flex;flex-direction:column;align-items:center;gap:.3rem;padding:.4rem;font-size:.75rem;text-align:center;width:auto}.sw i{width:3rem;height:3rem;border-radius:50%;border:2px solid var(--line)}
+:root{--bg:#e9eef3;--card:#fff;--ink:#172230;--mute:#536273;--line:#d3dce5;--act:#b84a00;--on:#fff;--bad:#b3261e;--warn:#8a5a00;--good:#1d7a45;--info:#1d5fa8}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#10171f;--card:#1a2531;--ink:#eaf0f6;--mute:#a3b1c0;--line:#2f3e4d;--act:#ff9446;--on:#1a0d00;--bad:#ff8a80;--warn:#ffc65c;--good:#6fd39a;--info:#85bcff}}
+:root[data-theme=dark]{--bg:#10171f;--card:#1a2531;--ink:#eaf0f6;--mute:#a3b1c0;--line:#2f3e4d;--act:#ff9446;--on:#1a0d00;--bad:#ff8a80;--warn:#ffc65c;--good:#6fd39a;--info:#85bcff}
+main{max-width:46rem}
+h1{background:#2b3846;color:#fff;border-radius:14px;padding:.7rem 1rem;border-bottom:5px solid #ff7a1a}
+h2{font:700 1.4rem 'Barlow Semi Condensed',sans-serif;margin:1.4rem 0 .6rem}
+input,select,button{border-radius:10px;min-height:2.75rem}
+:focus-visible{outline:3px solid var(--info);outline-offset:2px}
+.spool{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:.8rem;margin-bottom:.5rem}
+#list .bar{align-items:stretch;margin-bottom:.5rem}#list .bar .spool{margin:0}
+.tag,.pill{display:inline-block;font-size:.8rem;font-weight:600;border:1.5px solid currentColor;border-radius:99px;padding:.05rem .55rem;margin:.25rem .3rem 0 0}
+.grow small.tag{display:inline-block;color:var(--warn)}
+.pill.bad{color:var(--bad)}.pill.warn{color:var(--warn)}.pill.good{color:var(--good)}.pill.info{color:var(--info)}.pill.mute{color:var(--mute)}
+#low{background:var(--card)}
+details{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:0 .8rem}details[open]{padding-bottom:.8rem}
+.card{background:var(--card);border:1px solid var(--line);border-left:7px solid var(--edge,var(--line));border-radius:12px;margin-bottom:.7rem;padding:.8rem}
+.card.bad{--edge:var(--bad)}.card.warn{--edge:var(--warn)}.card.good{--edge:var(--good)}.card.info{--edge:var(--info)}
+.card .top{display:flex;gap:.75rem;align-items:flex-start;width:100%;text-align:left;background:none;border:0;padding:0}
+.card strong{display:block;font-size:1.15rem}.card small{display:block;color:var(--mute)}
+.card .big{font:700 1.5rem 'Barlow Semi Condensed',sans-serif;white-space:nowrap}
+.card .bar{margin:.6rem 0 0}.card .bar button{flex:1}
+.dot{display:inline-block;width:.9rem;height:.9rem;border-radius:50%;border:1px solid var(--mute);margin-right:.25rem;vertical-align:-2px}
+.sum{display:flex;gap:.5rem;margin:.75rem 0}.sum div{flex:1;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:.5rem;text-align:center;font-size:.85rem}
+.sum b{display:block;font:700 1.8rem 'Barlow Semi Condensed',sans-serif}.sum .bad b{color:var(--bad)}.sum .warn b{color:var(--warn)}
+.count{background:var(--bad);color:var(--card);border-radius:99px;padding:0 .45rem;margin-left:.35rem;font-size:.75rem;font-weight:700}
+.receipt{width:100%;max-width:22rem}.receipt p{color:#000}@media print{.receipt h2{margin-top:0}}
 </style></head><body><main>
 <h1>Spool shelf</h1>
 <p id="status" role="status">Loading your spools…</p>
@@ -62,8 +89,11 @@ body.labeling main{display:none}@media print{.noprint{display:none!important}#la
 <label id="emailrow">Email<input id="email" type="email" autocomplete="username" required></label>
 <label>Password<input id="pass" type="password" autocomplete="current-password" minlength="8" required></label>
 <div class="bar" style="flex-wrap:wrap"><button class="primary" id="signin">Sign in</button><button type="button" id="signup">Create account</button><button type="button" id="forgot">Forgot password</button></div>
+<div id="guestbox"><button type="button" id="guest" style="width:100%">Continue as guest</button><p>No account needed. Your data stays in this browser only.</p></div>
 </form>
 <div id="app" hidden>
+<p id="offline" class="tag" hidden>Offline: showing your last saved copy. Changes cannot be saved.</p>
+<p id="guestnote" hidden>Guest mode: saved only in this browser. Clearing browser data erases it, so download a backup from More.</p>
 <div class="bar"><button type="button" id="signout">Sign out</button><button type="button" id="backup">Download backup</button><button type="button" id="csvout">Spools CSV</button></div>
 <button type="button" id="menu" aria-controls="tabs" aria-label="Open menu" aria-expanded="false">☰<span id="where" hidden></span></button>
 <div id="shade" hidden></div>
@@ -88,6 +118,8 @@ body.labeling main{display:none}@media print{.noprint{display:none!important}#la
 <div id="hrows"></div>
 <div class="bar"><button type="button" id="hmore">Add hardware used</button></div>
 <label><input type="checkbox" id="pfail">This print failed</label>
+<label>Why it failed<select id="preason"><option value="">Not a failure, or unknown</option><option>Bed adhesion</option><option>Warping</option><option>Clog</option><option>Stringing</option><option>Layer shift</option><option>Ran out of filament</option><option>Power or connection</option><option>Other</option></select></label>
+<label>Model link<input id="plink" type="url" placeholder="MakerWorld or Printables address"></label>
 <label>Photo<input type="file" id="pphoto" accept="image/*"></label><img id="photo" alt="Photo of this print" hidden>
 <label id="nophoto" hidden><input type="checkbox" id="premove">Remove this photo</label>
 <p id="perr" role="alert"></p>
@@ -152,6 +184,7 @@ function render(){
   m.append(node('strong','',`${s.brand} ${s.material}`),node('small','',[s.cname,`${s.type}, ${s.tare} g empty`].filter(Boolean).join(', ')));
   if(s.left<limit)m.append(node('small','tag','Running low'));
   const where=[s.loc&&'Stored: '+s.loc,s.loaded&&'Loaded: '+s.loaded].filter(Boolean).join(', ');if(where)m.append(node('small','',where));
+  const held=reserved(s.id);if(held)m.append(node('small','',`Reserved ${held} g, ${Math.round((s.left-held)*10)/10} g free`));
   if(dryOver(s))m.append(node('small','tag','Needs drying'));
   const temps=[s.nozzle&&`Nozzle ${s.nozzle}°C`,s.bed&&`bed ${s.bed}°C`,s.speed&&`${s.speed} mm/s`].filter(Boolean).join(', ');if(temps)m.append(node('small','',temps));
   b.append(r,m,node('span','g',s.left+' g'));b.onclick=()=>open(s);const w=node('button','','Weigh'),line=node('div','bar');b.style.flex='1';w.type='button';w.style.alignSelf='center';w.onclick=()=>weigh(s);line.append(b,w);list.append(line);
@@ -175,18 +208,20 @@ function options(){
 function calc(){if(el.gross.value!==''&&el.tare.value!=='')el.left.value=Math.max(0,Math.round(el.gross.value-el.tare.value))}
 function open(s){
  if(!base)return;editing=s;f.reset();$('#opts').replaceChildren();
- fillSlots(s?.loaded);
- if(s)for(const k of ['brand','material','cname','hex','tare','type','full','left','price','notes','nozzle','bed','speed','dried','link','loc','loaded'])el[k].value=s[k]??'';
+ fillSlots(s?.loaded);codeMsg.textContent='';
+ if(s)for(const k of ['brand','material','cname','hex','tare','type','full','left','price','notes','nozzle','bed','speed','dried','link','loc','loaded','barcode'])el[k].value=s[k]??'';
  $('#del').hidden=$('#dup').hidden=$('#qr').hidden=!s;$('#dup').disabled=false;$('#del').textContent='Delete';f.hidden=false;options();f.scrollIntoView();
 }
 el.brand.oninput=options;el.type.onchange=options;el.gross.oninput=calc;el.tare.oninput=()=>{calc();options()};
 $('#q').oninput=render;for(const id of ['sort','fm','fb','fc'])$('#'+id).onchange=render;
 f.onsubmit=async e=>{e.preventDefault();
  const id=editing?editing.id:'s'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
- const d={id};for(const k of ['brand','material','cname','hex','type','notes','nozzle','bed','speed','dried','link','loc','loaded'])d[k]=el[k].value.trim();
+ const d={id};for(const k of ['brand','material','cname','hex','type','notes','nozzle','bed','speed','dried','link','loc','loaded','barcode'])d[k]=el[k].value.trim();
  for(const k of ['tare','full','left','price'])d[k]=Number(el[k].value);
  $('#save').disabled=true;
+ const newPrice=d.price>0&&(!editing||editing.price!=d.price);
  try{await db.doc(base+'/'+id).set(d);
+  if(newPrice)await notePrice(d);
   if(d.loaded)for(const o of spools.filter(x=>x.id!=id&&x.loaded==d.loaded))await db.doc(base+'/'+o.id).update({loaded:''});
   f.hidden=true}catch(err){say('Could not save. Check your connection and try again.')}
  $('#save').disabled=false;
@@ -199,21 +234,21 @@ $('#dup').onclick=async()=>{const b=$('#dup');b.disabled=true;const id=newId();
 const pf=$('#pf'),rows=$('#rows'),perr=$('#perr'),psave=$('#psave'),pdel=$('#pdel');
 let printing=null,kept=[];
 const spoolFor=i=>spools.find(x=>i.id?x.id==i.id:`${x.brand} ${x.material} ${x.cname}`.trim()==i.name);
-function row(item){
+function row(item,box=rows){
  const r=node('div','two'),s=node('select'),g=node('input'),a=node('label','','Filament'),b=node('label','','Grams used'),rm=node('button','','Remove filament');
  s.required=true;s.append(new Option('Choose a spool',''),...spools.map(x=>new Option(`${x.brand} ${x.material} ${x.cname} (${x.left} g)`,x.id)));
  g.type='number';g.min='0.1';g.step='any';g.required=true;rm.type='button';rm.onclick=()=>r.remove();
  if(item){s.value=spoolFor(item).id;g.value=item.g}
- a.append(s);b.append(g);r.append(a,b,rm);rows.append(r);
+ a.append(s);b.append(g);r.append(a,b,rm);box.append(r);
 }
 const hrows=$('#hrows'),stock={hardware:[]},round=n=>Math.round(n*100)/100;
 let keptHw=[],allPrints=[];
-function hrow(item){
+function hrow(item,box=hrows){
  const r=node('div','two'),s=node('select'),g=node('input'),a=node('label','','Hardware'),b=node('label','','How many'),rm=node('button','','Remove hardware');
  s.required=true;s.append(new Option('Choose hardware',''),...stock.hardware.map(x=>new Option(`${x.name} (${x.qty} left)`,x.id)));
  g.type='number';g.min='1';g.step='1';g.required=true;rm.type='button';rm.onclick=()=>r.remove();
  if(item){s.value=item.id;g.value=item.n}
- a.append(s);b.append(g);r.append(a,b,rm);hrows.append(r);
+ a.append(s);b.append(g);r.append(a,b,rm);box.append(r);
 }
 $('#hmore').onclick=()=>{if(stock.hardware.length){hrow()}else perr.textContent='Add items on the Hardware tab first.'};
 function openPrint(p){
@@ -221,7 +256,7 @@ function openPrint(p){
  if(p){$('#pname').value=p.name;for(const i of p.items)spoolFor(i)?row(i):kept.push(i);for(const h of p.hw||[])stock.hardware.some(x=>x.id==h.id)?hrow(h):keptHw.push(h)}else row();
  const gone=[...kept,...keptHw].map(i=>i.name);
  perr.textContent=gone.length?`${gone.join(', ')} was deleted, so that amount stays as it is.`:'';
- $('#pfail').checked=!!p?.failed;$('#photo').hidden=true;$('#photo').removeAttribute('src');$('#nophoto').hidden=!p?.photo;
+ fillPrinters(p);$('#pfail').checked=!!p?.failed;$('#preason').value=p?.reason||'';$('#plink').value=p?.link||'';$('#photo').hidden=true;$('#photo').removeAttribute('src');$('#nophoto').hidden=!p?.photo;
  if(p?.photo)sb.from('spool_docs').select('data').match({parent:base+'/lists/photos',id:p.key}).single().then(r=>{if(r.data&&printing===p){$('#photo').src=r.data.data.img;$('#photo').hidden=false}});
  pf.hidden=false;pf.scrollIntoView();
 }
@@ -249,8 +284,8 @@ async function commit(next,nextHw){
  psave.disabled=pdel.disabled=true;const done=[];
  try{
   for(const u of updates){await db.doc(u.path).update(u.patch);done.push(u.name)}
-  const t=printing?printing.t:Date.now(),key=printing?printing.key:'p'+t,ref=db.doc(base+'/lists/prints/'+key);
-  if(next)await ref.set({name:$('#pname').value.trim(),t,items:next,hw:nextHw,failed:$('#pfail').checked,photo});else await ref.delete();
+  const t=printing?printing.t:Date.now(),key=printing?printing.key:forcedKey||'p'+t,ref=db.doc(base+'/lists/prints/'+key);
+  if(next)await ref.set({name:$('#pname').value.trim(),t,items:next,hw:nextHw,hours:Number($('#phours').value)||0,printer:$('#pprinter').value,failed:$('#pfail').checked,reason:$('#pfail').checked?$('#preason').value:'',link:$('#plink').value.trim(),photo});else await ref.delete();
   try{const pic=db.doc(base+'/lists/photos/'+key);if(img)await pic.set({img});else if(had&&(remove||!next))await pic.delete()}catch(x){say('The print saved, but the photo did not update.')}
   pf.hidden=true;
  }catch(x){
@@ -277,14 +312,30 @@ pf.onsubmit=e=>{e.preventDefault();
 pdel.onclick=()=>{if(pdel.textContent=='Delete print'){pdel.textContent='Tap again: delete and return items';return}commit(null,null)};
 function history(snap){
  const box=$('#prints'),all=allPrints=snap.docs.map(x=>({...x.data(),key:x.id})).sort((a,b)=>b.t-a.t);box.replaceChildren();
+ const grams=p=>p.items.reduce((t,i)=>t+i.g,0),week=all.filter(p=>Date.now()-p.t<7*864e5);
+ if(all.length)box.append(summary([[week.length,'Prints in 7 days','info'],[Math.round(week.reduce((t,p)=>t+grams(p),0)),'Grams in 7 days','info'],[week.filter(p=>p.failed).length,'Failed in 7 days','bad']]));
+ let day='';
  for(const p of all){
-  const n=node('button','spool'),m=node('span','grow');n.type='button';
-  const used=[...p.items.map(i=>i.name+' '+i.g+' g'),...(p.hw||[]).map(h=>h.n+' × '+h.name)].join(', ');
-  const priced=p.items.filter(i=>i.cost!=null),cost=priced.length?`Filament cost $${priced.reduce((t,i)=>t+i.cost,0).toFixed(2)}${priced.length<p.items.length?' (some spools have no price)':''}`:'';
-  m.append(node('strong','',p.name+(p.failed?' (failed)':'')+(p.photo?' \u{1F4F7}':'')),node('small','',`${new Date(p.t).toLocaleDateString()}: ${used}`));if(cost)m.append(node('small','',cost));
-  n.append(m,node('span','','Edit'));n.onclick=()=>openPrint(p);box.append(n);
+  const d=new Date(p.t),ago=Math.round((new Date().setHours(0,0,0,0)-new Date(p.t).setHours(0,0,0,0))/864e5);
+  const label=ago==0?'Today':ago==1?'Yesterday':d.toLocaleDateString(undefined,{weekday:'short',month:'short',day:'numeric',year:'numeric'});
+  if(label!=day)box.append(node('h2','',day=label));
+  const card=node('div','card '+(p.failed?'bad':'good')),top=node('button','top'),m=node('span','grow');top.type='button';top.onclick=()=>openPrint(p);
+  m.append(node('strong','',p.name));
+  for(const i of p.items){const line=node('small'),dot=node('span','dot'),s=spools.find(x=>x.id==i.id);dot.style.background=/^#[0-9a-f]{6}$/i.test(s?.hex)?s.hex:'#888888';line.append(dot,`${i.name} ${i.color&&!i.name.includes(i.color)?i.color+' ':''}${i.g} g`);m.append(line)}
+  if(p.hw?.length)m.append(node('small','',p.hw.map(h=>h.n+' × '+h.name).join(', ')));
+  m.append(pill(p.failed?'Failed'+(p.reason?': '+p.reason:''):'Printed',p.failed?'bad':'good'));
+  const priced=p.items.filter(i=>i.cost!=null);
+  if(priced.length)m.append(pill(`$${priced.reduce((t,i)=>t+i.cost,0).toFixed(2)} filament${priced.length<p.items.length?' (partial)':''}`,'mute'));
+  if(p.hours)m.append(pill(`${round(p.hours)} h${p.printer?' on '+p.printer:''}`,'mute'));
+  if(p.photo)m.append(pill('Has photo','info'));
+  top.append(m,node('span','big',round(grams(p))+' g'));card.append(top);
+  const acts=node('div','bar'),again=node('button','','Print again');again.type='button';again.onclick=()=>logProject(p);acts.append(again);
+  if(/^https?:\/\//i.test(p.link||'')){const a=anchor(p.link,'Open model');a.style.alignSelf='center';acts.append(a)}
+  card.append(acts);box.append(card);
  }
- if(!all.length)box.append(node('p','','No prints yet.'));
+ if(!all.length)box.append(node('p','','No prints yet. Tap Add print to log one.'));
+ const hrs=new Map();for(const p of all)if(p.hours)hrs.set(p.printer||'Printer not set',(hrs.get(p.printer||'Printer not set')||0)+p.hours);
+ hrBox.replaceChildren(...(hrs.size?[...hrs].map(([k,v])=>node('p','',`${k}: ${round(v)} hours`)):[node('p','','Add a print time to a print to see totals.')]));
  renderMore();
 }
 const bsel=node('select');bsel.append(new Option('Choose a brand',''),...Object.keys(W).sort((a,b)=>a.localeCompare(b)).map(k=>new Option(k)),new Option('Other (type it below)','other'));
@@ -294,12 +345,16 @@ const SECTIONS={hardware:['Hardware','hardware item',[['name','Name'],['kind','K
  printers:['Printers','printer',[['name','Name'],['model','Model'],['nozzle','Nozzle size'],['notes','Notes']]],
  multi:['Multi-color','multi-color system',[['name','Name'],['model','Model'],['slots','Number of slots','number'],['printer','Used with printer'],['notes','Notes']]],
  queue:['Queue','print to the queue',[['name','What to print'],['spool','Spool','spool'],['grams','Grams needed','number'],['notes','Notes']]],
- orders:['Orders','order',[['name','Customer'],['item','What they ordered'],['due','Due date','date'],['price','Price ($)','money'],['paid','Paid',['No','Yes']],['status','Status',['To do','Printing','Done']],['notes','Notes']]],
- maint:['Maintenance','maintenance task',[['name','Task (nozzle change, lubricate…)'],['printer','Printer'],['last','Last done','date'],['every','Repeat every (days)','optional'],['notes','Notes']]]};
+ orders:['Orders','order',[['name','Customer'],['item','What they ordered'],['due','Due date','date'],['price','Price ($)','money'],['deposit','Paid so far ($)','money'],['paid','Paid',['No','Yes']],['status','Status',['To do','Printing','Done']],['notes','Notes']]],
+ maint:['Maintenance','maintenance task',[['name','Task (nozzle change, lubricate…)'],['printer','Printer'],['last','Last done','date'],['every','Repeat every (days)','optional'],['notes','Notes']]],
+ customers:['Customers','customer',[['name','Name'],['contact','Phone or email'],['notes','Notes']]],
+ goods:['Finished goods','finished item',[['name','Item'],['qty','How many ready','number'],['price','Price ($)','money'],['notes','Notes']]],
+ humidity:['Humidity','reading',[['name','Dry box or shelf'],['percent','Humidity (%)','number'],['date','Date','date'],['notes','Notes']]]};
 const redraws=[],spoolName=id=>{const s=spools.find(x=>x.id==id);return s?`${s.brand} ${s.material} ${s.cname}`:'Deleted spool'};
 const days=d=>(Date.now()-new Date(d+'T00:00'))/864e5;
-const DECOR={queue:q=>{const s=spools.find(x=>x.id==q.spool);return !s?'':Number(q.grams)>s.left?`Not enough: ${Math.round(q.grams-s.left)} g short`:'Enough filament'},
+const DECOR={queue:q=>{const s=spools.find(x=>x.id==q.spool);return !s?'':reserved(q.spool)>s.left?`Not enough: queued jobs need ${Math.round(reserved(q.spool)-s.left)} g more`:'Reserved, enough filament'},
  orders:o=>o.status!='Done'&&o.due&&days(o.due)>1?'Overdue':'',
+ customers:c=>{const o=(stock.orders||[]).filter(x=>x.name.trim().toLowerCase()==c.name.trim().toLowerCase());return o.length?`${o.length} order(s), $${o.reduce((t,x)=>t+(Number(x.price)||0),0).toFixed(2)}`:''},
  maint:m=>m.every&&(!m.last||days(m.last)>=Number(m.every))?'Due now':''};
 const panels={fil:$('#fil')},watchers=[];
 function drawer(open){$('#tabs').classList.toggle('open',open);$('#shade').hidden=!open;$('#menu').setAttribute('aria-expanded',open)}
@@ -321,6 +376,7 @@ for(const [key,[title,one,fields]] of Object.entries(SECTIONS)){
  }
  const bar=node('div','bar'),save=node('button','primary','Save'),cancel=node('button','','Cancel'),del=node('button','','Delete');
  cancel.type=del.type='button';bar.append(save,cancel,del);form.append(bar,err);
+ const linker=key=='orders'?orderExtras(form,bar,err):null;
  let path,current,pickRow;
  if(key=='hardware'){
   const common={'Magnet':['5x2 mm','6x2 mm','6x3 mm','8x3 mm','10x2 mm','10x3 mm'],'Heat-set insert':['M2','M2.5','M3','M4','M5'],'Screw or nut':['M2 screws','M3 x 8 mm screws','M3 x 12 mm screws','M3 x 20 mm screws','M4 screws','M3 nuts','M3 washers'],'Bearing':['608'],'Switch':['MX Red (linear) switch','MX Black (linear) switch','MX Brown (tactile) switch','MX Blue (clicky) switch','MX Clear (tactile) switch','MX Silent Red (linear) switch','MX Speed Silver (linear) switch','Gateron Yellow (linear) switch','Other mechanical key switch','Limit switch','Rocker switch','Reed switch'],'Lighting':['LED tea light','LED strip'],'Keychain part':['Key ring','Lobster clasp'],'Spring':['Small spring assortment']};
@@ -329,11 +385,12 @@ for(const [key,[title,one,fields]] of Object.entries(SECTIONS)){
   for(const [kind,sizes] of Object.entries(common))for(const size of sizes)pick.append(new Option(`${kind}: ${size}`,kind+'|'+size));
   pick.onchange=()=>{if(!pick.value)return;const [kind,size]=pick.value.split('|');inputs.kind.value=kind;inputs.size.value=size;inputs.name.value=`${size} ${kind.toLowerCase()}`;if(['Screw or nut','Switch','Lighting','Keychain part','Spring'].includes(kind))inputs.name.value=size;inputs.qty.focus()};
  }
- const open=item=>{current=item;form.reset();for(const [id,,type] of fields)if(type=='spool')inputs[id].replaceChildren(new Option('Choose a spool',''),...spools.map(x=>new Option(spoolName(x.id),x.id)));if(pickRow)pickRow.hidden=!!item;err.textContent='';if(item)for(const id in inputs)inputs[id].value=item[id]??'';del.hidden=!item;del.textContent='Delete';save.disabled=false;form.hidden=false;form.scrollIntoView()};
+ const open=item=>{current=item;form.reset();for(const [id,,type] of fields)if(type=='spool')inputs[id].replaceChildren(new Option('Choose a spool',''),...spools.map(x=>new Option(spoolName(x.id),x.id)));if(pickRow)pickRow.hidden=!!item;err.textContent='';if(item)for(const id in inputs)inputs[id].value=item[id]??'';del.hidden=!item;del.textContent='Delete';linker?.open(item);save.disabled=false;form.hidden=false;form.scrollIntoView()};
  add.onclick=()=>open(null);cancel.onclick=()=>form.hidden=true;
  form.onsubmit=async e=>{e.preventDefault();
   const id=current?current.id:'i'+Date.now().toString(36),d={id};for(const k in inputs)d[k]=inputs[k].value.trim();
-  save.disabled=true;
+  save.disabled=true;err.textContent='';
+  if(linker){current=current||{id};if(!await linker.save(id,d)){save.disabled=false;return}}
   try{await db.doc(path+'/'+id).set(d);form.hidden=true}catch(x){err.textContent='Could not save. Check your connection and try again.'}
   save.disabled=false;
  };
@@ -342,7 +399,7 @@ for(const [key,[title,one,fields]] of Object.entries(SECTIONS)){
  box.append(add,form,list);$('#extra').append(box);
  if(key=='maint'){const done=node('button','','Done today');done.type='button';done.onclick=()=>{inputs.last.value=today();form.requestSubmit()};bar.append(done)}
  let items=null;
- const draw=()=>{if(!items)return;list.replaceChildren();
+ const draw=()=>{if(!items)return;list.replaceChildren();if(key=='orders')return drawOrders(items,list,open,path);if(key=='maint')badge('maint',items.filter(i=>DECOR.maint(i)).length);
   for(const item of [...items].sort((a,b)=>a.name.localeCompare(b.name))){
    const b=node('button','spool'),m=node('span','grow'),tag=DECOR[key]?.(item);b.type='button';
    m.append(node('strong','',item.name),node('small','',fields.filter(([id])=>id!='name'&&id!='qty'&&item[id]).map(([id,label,type])=>label+': '+(type=='spool'?spoolName(item[id]):item[id])).join(', ')));
@@ -353,7 +410,7 @@ for(const [key,[title,one,fields]] of Object.entries(SECTIONS)){
  };
  redraws.push(draw);
  watchers.push(root=>{path=root+'/lists/'+key;db.collection(path).onSnapshot(snap=>{
-  add.disabled=false;items=stock[key]=snap.docs.map(x=>x.data());draw();if(['hardware','printers','multi'].includes(key))renderMore();
+  add.disabled=false;items=stock[key]=snap.docs.map(x=>x.data());draw();if(key=='queue')render();else renderMore();
  },()=>list.replaceChildren(node('p','','Could not load this section. Reopen the page to try again.')))});
 }
 {
@@ -442,7 +499,7 @@ let restoring=[];
 $('#restore').onchange=async e=>{
  const file=e.target.files[0];if(!file)return;e.target.value='';restoring=[];
  try{for(const r of JSON.parse(await file.text())){
-   const m=/^data\/users\/[^/]+(\/lists\/(prints|hardware|printers|multi|settings|photos|queue|orders|maint|projects))?$/.exec(r.parent);
+   const m=/^data\/users\/[^/]+(\/lists\/(prints|hardware|printers|multi|settings|photos|queue|orders|maint|projects|customers|goods|humidity|prices))?$/.exec(r.parent);
    if(m&&typeof r.id=='string'&&r.data&&typeof r.data=='object')restoring.push({user_id:uid,parent:base+(m[1]||''),id:r.id,data:r.data})}
  }catch(x){restoring=[]}
  $('#rinfo').textContent=restoring.length?`${restoring.length} saved records found. Restoring brings back deleted items and puts matching ones back to how they were in the file. Newer items stay.`:'That is not a Spool Shelf backup file.';
@@ -472,7 +529,7 @@ function extras(){
  swBox.replaceChildren(...spools.map(s=>{const b=swatch(s.hex,`${s.cname||s.brand} ${s.material}`,'button');b.type='button';b.onclick=()=>open(s);return b}));
  const on=spools.filter(s=>s.loaded).sort((a,b)=>a.loaded.localeCompare(b.loaded,undefined,{numeric:true}));
  loadedBox.replaceChildren(node('h2','','Loaded now'),...(on.length?on.map(s=>node('p','',`${s.loaded}: ${s.brand} ${s.material} ${s.cname}`)):[node('p','','Nothing loaded. Open a spool and set "Loaded in".')]));
- for(const draw of redraws)draw();
+ for(const draw of redraws)draw();drawHome();
 }
 // projects
 const [prD,prBox]=section('Projects');panels.prints.append(prD);
@@ -482,10 +539,10 @@ saveProj.onclick=async()=>{
  const items=pickd(rows,'g'),hw=pickd(hrows,'n');
  if(!name||!items.length){perr.textContent='Add a name and at least one filament with grams first.';return}
  const id='j'+Date.now().toString(36);
- try{await db.doc(base+'/lists/projects/'+id).set({id,name,items,hw});perr.textContent='Saved under Projects.'}catch(e){perr.textContent='Could not save the project.'}
+ try{await db.doc(base+'/lists/projects/'+id).set({id,name,items,hw,link:$('#plink').value.trim()});perr.textContent='Saved under Projects.'}catch(e){perr.textContent='Could not save the project.'}
 };
 function logProject(p){
- openPrint(null);$('#pname').value=p.name;rows.replaceChildren();let missing=0;
+ openPrint(null);$('#pname').value=p.name;$('#plink').value=p.link||'';rows.replaceChildren();let missing=0;
  for(const i of p.items)spools.some(s=>s.id==i.id)?row(i):missing++;
  for(const h of p.hw||[])stock.hardware.some(x=>x.id==h.id)?hrow(h):missing++;
  if(!rows.children.length)row();
@@ -507,11 +564,15 @@ function parseGcode(t){
  if((m=t.match(/^;Filament used: *(.+)$/m)))return {g:nums(m).map(x=>x*2.98),estimated:true};
  return {g:[]};
 }
-const gl=node('label','','Read grams from a G-code file'),gi=node('input');gi.type='file';gi.accept='.gcode,.gco,.g';gl.append(gi);$('#rows').before(gl);
+const gl=node('label','','Read grams and time from G-code or sliced .3mf'),gi=node('input');gi.type='file';gi.accept='.gcode,.gco,.g,.3mf';gl.append(gi);$('#rows').before(gl);
 gi.onchange=async()=>{
  const file=gi.files[0];if(!file)return;
- const text=await file.slice(0,300000).text()+'\n'+await file.slice(Math.max(300000,file.size-600000)).text();
- const found=parseGcode(text.replace(/\r/g,'')),g=found.g.filter(x=>x>0);gi.value='';
+ let found;
+ try{
+  if(/\.3mf$/i.test(file.name))found=await read3mf(file);
+  else{const text=(await file.slice(0,300000).text()+'\n'+await file.slice(Math.max(300000,file.size-600000)).text()).replace(/\r/g,'');found={...parseGcode(text),hours:gcodeHours(text)}}
+ }catch(e){perr.textContent='Could not read that file. Type the grams in instead.';gi.value='';return}
+ const g=found.g.filter(x=>x>0);gi.value='';if(found.hours)$('#phours').value=Math.round(found.hours*100)/100;
  if(!g.length){perr.textContent='No filament weight found in that file. Type the grams in instead.';return}
  rows.replaceChildren();for(const x of g){row();rows.lastElementChild.querySelector('input').value=Math.round(x*100)/100}
  if(!$('#pname').value)$('#pname').value=file.name.replace(/\.[^.]+$/,'');
@@ -538,7 +599,181 @@ $('#mklink').onclick=async()=>{
  }catch(e){$('#shmsg').textContent='Could not make the link. Try again.'}
 };
 $('#rmlink').onclick=async()=>{try{ok(await sb.from('shares').delete().eq('user_id',uid));$('#sharelink').hidden=true;$('#shmsg').textContent='Sharing is off. Old links no longer work.'}catch(e){$('#shmsg').textContent='Could not stop sharing. Try again.'}};
-show('fil');
+// at-a-glance cards
+const pill=(text,tone)=>node('span','pill '+tone,text);
+const dueIn=d=>Math.round((new Date(d+'T00:00')-new Date(today()+'T00:00'))/864e5);
+function badge(key,n){const b=$('#tab-'+key);if(!b)return;b.querySelector('.count')?.remove();if(n)b.append(node('span','count',n))}
+function summary(parts){const s=node('div','sum');for(const [n,label,tone] of parts){const d=node('div',n?tone:'');d.append(node('b','',n),label);s.append(d)}return s}
+function drawOrders(items,list,open,path){
+ const info=o=>{if(o.status=='Done')return o.paid=='Yes'?[5000,'good','Complete']:[3000,'warn','Done, not paid'];
+  if(!o.due)return [2000,'info','No due date'];const n=dueIn(o.due);
+  return n<0?[n,'bad',`${-n} day${n==-1?'':'s'} late`]:n==0?[0,'bad','Due today']:n<=3?[n,'warn',`Due in ${n} day${n==1?'':'s'}`]:[n,'info',`Due in ${n} days`]};
+ const open_=items.filter(o=>o.status!='Done'),late=open_.filter(o=>o.due&&dueIn(o.due)<=0).length;
+ list.append(summary([[late,'Late or due today','bad'],[open_.length,'Open orders','info'],[items.filter(o=>o.paid!='Yes').length,'Not paid','warn']]));
+ badge('orders',late);
+ for(const o of [...items].sort((a,b)=>info(a)[0]-info(b)[0])){
+  const [,tone,label]=info(o),card=node('div','card '+tone),top=node('button','top'),m=node('span','grow'),bar=node('div','bar');top.type='button';top.onclick=()=>open(o);
+  m.append(node('strong','',o.name),node('small','',o.item||'No item listed'),pill(label,tone),pill(o.status,o.status=='Printing'?'info':'mute'),pill(o.paid=='Yes'?'Paid':'Unpaid',o.paid=='Yes'?'good':'warn'));
+  const pr=allPrints.find(p=>p.key=='o'+o.id);if(pr)m.append(node('small','','Print saved: '+pr.items.map(i=>`${i.name} ${i.g} g`).concat((pr.hw||[]).map(h=>`${h.n} × ${h.name}`)).join(', ')));
+  const owed=(Number(o.price)||0)-(Number(o.deposit)||0);if(o.paid!='Yes'&&o.deposit&&owed>0)m.append(pill(`Owes $${owed.toFixed(2)}`,'warn'));
+  if(o.notes)m.append(node('small','',o.notes));
+  top.append(m);if(o.price)top.append(node('span','big','$'+Number(o.price).toFixed(2)));
+  const act=(text,part)=>{const b=node('button','',text);b.type='button';b.onclick=async()=>{b.disabled=true;try{await db.doc(path+'/'+o.id).update(part)}catch(e){b.disabled=false;b.textContent='Try again'}};bar.append(b)};
+  if(o.status=='To do')act('Start printing',{status:'Printing'});
+  if(o.status!='Done')act('Mark done',{status:'Done'});
+  if(o.paid!='Yes')act('Mark paid',{paid:'Yes'});
+  if(uid!='guest'){const sl=node('button','','Status link');sl.type='button';sl.onclick=()=>statusLink(o,path,sl);bar.append(sl)}
+  const rc=node('button','','Receipt');rc.type='button';rc.onclick=()=>receipt(o);bar.append(rc);
+  card.append(top,bar);list.append(card);
+ }
+ if(items.length)list.append(profit(items));
+ if(!items.length)list.append(node('p','','No orders yet. Tap Add order to track one.'));
+}
+// orders create and update a linked print (print key = 'o' + order id)
+let forcedKey=null;
+function orderExtras(form,before,err){
+ const wrap=node('div'),fil=node('div'),hw=node('div'),more=node('button','','Add filament'),hmore=node('button','','Add hardware'),bar=node('div','bar');
+ more.type=hmore.type='button';more.onclick=()=>row(null,fil);
+ hmore.onclick=()=>{if(stock.hardware.length)hrow(null,hw);else err.textContent='Add items on the Hardware tab first.'};
+ const qb=node('button','','Suggest price'),qm=node('p');qb.type='button';qb.onclick=()=>quote(fil,form.querySelectorAll('input[type=number]')[0],qm);bar.append(more,hmore,qb);
+ const lines=node('div'),addLine=node('button','','Add item');addLine.type='button';addLine.onclick=()=>lineRow(lines);
+ wrap.append(node('h2','','Items'),node('p','','For several items. Their total becomes the order price.'),lines,addLine,node('h2','','Used for this order'),node('p','','This also saves a print and subtracts these amounts now.'),fil,hw,bar,qm);form.insertBefore(wrap,before);
+ const linked=id=>allPrints.find(p=>p.key=='o'+id);
+ return {
+  open(order){
+   fil.replaceChildren();hw.replaceChildren();lines.replaceChildren();for(const l of order?.lines||[])lineRow(lines,l);const p=order&&linked(order.id);
+   for(const i of p?.items||[])if(spools.some(s=>s.id==i.id))row(i,fil);
+   for(const h of p?.hw||[])if(stock.hardware.some(x=>x.id==h.id))hrow(h,hw);
+  },
+  async save(id,d){
+   readLines(lines,d);const old=(stock.orders||[]).find(o=>o.id==id);if(old?.token)d.token=old.token;
+   const p=linked(id),items=gather(fil,'g'),parts=gather(hw,'n');
+   if(!p&&!items.length&&!parts.length)return true;
+   openPrint(p||null);forcedKey=p?null:'o'+id;
+   $('#pname').value=d.item?`${d.name}: ${d.item}`:d.name;
+   const next=items.map(priced),used=parts.map(h=>{const x=stock.hardware.find(v=>v.id==h.id);return x&&{...h,name:x.name}});
+   if(next.includes(undefined)||used.includes(undefined)){err.textContent='Something you chose was deleted. Close and try again.';pf.hidden=true;return false}
+   const all=[...next,...kept],allHw=[...used,...keptHw];
+   if(!all.length&&allHw.length){err.textContent='Add at least one filament too.';pf.hidden=true;return false}
+   perr.textContent='';
+   await (all.length?commit(all,allHw):commit(null,null));
+   const done=pf.hidden;if(!done)err.textContent=perr.textContent;
+   pf.hidden=true;forcedKey=null;return done;
+  }
+ };
+}
+// receipts
+function receipt(o){
+ const bar=node('div','bar noprint'),go=node('button','primary','Print'),no=node('button','','Close'),r=node('div','receipt');
+ go.onclick=()=>print();no.onclick=()=>{labels.hidden=true;document.body.classList.remove('labeling')};bar.append(go,no);
+ const total=Number(o.price)||0,paid=o.paid=='Yes'?total:Number(o.deposit)||0;
+ r.append(node('h2','','Receipt'),node('p','',today()),node('p','','Customer: '+o.name),...(o.lines?.length?o.lines.map(l=>node('p','',`${l.qty} × ${l.item}${l.price===''?'':' at $'+Number(l.price).toFixed(2)}`)):[node('p','',o.item||'3D printed item')]),node('p','',`Total: $${total.toFixed(2)}`),node('p','',`Paid: $${paid.toFixed(2)}`),node('p','',`Balance due: $${Math.max(0,total-paid).toFixed(2)}`),node('p','','Thank you!'));
+ labels.replaceChildren(bar,r);labels.hidden=false;document.body.classList.add('labeling');scrollTo(0,0);
+}
+// profit by month, from orders marked paid
+function profit(items){
+ const m=new Map();
+ for(const o of items.filter(o=>o.paid=='Yes')){
+  const t=o.due?new Date(o.due+'T00:00'):new Date(parseInt(o.id.slice(1),36)),k=t.toLocaleDateString(undefined,{month:'short',year:'numeric'});
+  const pr=allPrints.find(p=>p.key=='o'+o.id),cost=pr?pr.items.reduce((a,i)=>a+(i.cost||0),0):0,v=m.get(k)||[0,0];v[0]+=Number(o.price)||0;v[1]+=cost;m.set(k,v);
+ }
+ const [d,box]=section('Profit by month');
+ box.append(...[...m].map(([k,[sales,cost]])=>node('p','',`${k}: $${sales.toFixed(2)} sales, $${cost.toFixed(2)} filament, $${(sales-cost).toFixed(2)} left over`)),node('p','','Paid orders, by due date. Filament without a spool price counts as $0.'));
+ return d;
+}
+// home screen and search
+const home=panels.home=node('div');$('#extra').append(home);tab('home','Home');$('#tabs').prepend($('#tab-home'));
+const find=node('input'),found=node('div'),todo=node('div');find.type='search';find.placeholder='Search everything';find.setAttribute('aria-label','Search everything');home.append(find,found,todo);
+function entry(text,key,tone){const b=node('button','card '+tone,text);b.type='button';b.style.width='100%';b.style.textAlign='left';b.onclick=()=>show(key);return b}
+function drawHome(){
+ const limit=Number($('#limit').value)||0,list=k=>stock[k]||[];
+ const need=[...list('orders').filter(o=>o.status!='Done'&&o.due&&dueIn(o.due)<=3).map(o=>entry(`Order for ${o.name}: ${dueIn(o.due)<0?'late':dueIn(o.due)==0?'due today':'due in '+dueIn(o.due)+' days'}`,'orders',dueIn(o.due)<=0?'bad':'warn')),
+  ...list('maint').filter(x=>DECOR.maint(x)).map(x=>entry('Maintenance due: '+x.name,'maint','warn')),
+  ...spools.filter(s=>s.left<limit).map(s=>entry(`Low: ${s.brand} ${s.material} ${s.cname}, ${s.left} g`,'fil','warn'))];
+ todo.replaceChildren(node('h2','','Needs attention'),...(need.length?need:[node('p','','Nothing needs attention right now.')]));
+ search();
+}
+function search(){
+ const q=norm(find.value);if(!q){found.replaceChildren();return}
+ const all=[...spools.map(s=>['fil','Spool',`${s.brand} ${s.material} ${s.cname} ${s.loc||''}`]),...allPrints.map(p=>['prints','Print',p.name]),
+  ...Object.entries(SECTIONS).flatMap(([k,[title]])=>(stock[k]||[]).map(i=>[k,title,[i.name,i.item,i.size,i.model,i.contact].filter(Boolean).join(' ')]))];
+ const hits=all.filter(x=>norm(x[2]).includes(q)).slice(0,30);
+ found.replaceChildren(...(hits.length?hits.map(([k,t,text])=>entry(`${t}: ${text}`,k,'info')):[node('p','','No matches.')]));
+}
+find.oninput=search;
+// quote for an order, using the calculator rates
+function quote(fil,price,msg){
+ let cost=0,g=0;for(const r of fil.children){const s=spools.find(x=>x.id==r.querySelector('select').value),n=Number(r.querySelector('input').value)||0;g+=n;cost+=n*(s?.price?s.price/s.full:(Number(cin.ckg.value)||0)/1000)}
+ if(!g){msg.textContent='Add filament and grams first.';return}
+ const n=id=>Number(cin[id].value)||0;cost+=n('ch')*(n('cw')/1000*n('ce')+n('cwear'))+n('cmin')/60*n('crate');
+ price.value=(cost*(1+n('cm')/100)).toFixed(2);msg.textContent='Price filled from filament and your Calculator settings. Save to keep it.';
+}
+// order lines (several items per order)
+function lineRow(box,l={}){
+ const r=node('div','two'),mk=(label,type,v)=>{const a=node('label','',label),i=node('input');i.type=type;if(type=='number'){i.min='0';i.step='any'}i.value=v??'';a.append(i);r.append(a);return i};
+ mk('Item','text',l.item).required=true;mk('Quantity','number',l.qty??1).required=true;mk('Price each ($)','number',l.price);
+ const x=node('button','','Remove item');x.type='button';x.onclick=()=>r.remove();r.append(x);box.append(r);
+}
+function readLines(box,d){
+ const lines=[...box.children].map(r=>{const [a,b,c]=[...r.querySelectorAll('input')].map(i=>i.value.trim());return {item:a,qty:Number(b)||1,price:c===''?'':Number(c)}});
+ d.lines=lines;if(!lines.length)return;
+ d.item=lines.map(l=>`${l.qty} × ${l.item}`).join(', ');
+ if(lines.some(l=>l.price!==''))d.price=lines.reduce((t,l)=>t+l.qty*(Number(l.price)||0),0).toFixed(2);
+}
+// customer status link
+async function statusLink(o,path,btn){
+ try{const token=o.token||crypto.randomUUID();if(!o.token)await db.doc(path+'/'+o.id).update({token});
+  const url=back+'?order='+token;
+  try{await navigator.clipboard.writeText(url);btn.textContent='Link copied'}catch(e){const i=node('input');i.readOnly=true;i.value=url;btn.parentElement.after(i);i.select()}
+ }catch(e){btn.textContent='Try again'}
+}
+// print time and printer
+const timeRow=node('div','two');timeRow.innerHTML='<label>Print time (hours)<input id="phours" type="number" min="0" step="any"></label><label>Printer<select id="pprinter"></select></label>';
+$('#rows').before(timeRow);
+function fillPrinters(p){const sel=$('#pprinter'),names=(stock.printers||[]).map(x=>x.name);if(p?.printer&&!names.includes(p.printer))names.push(p.printer);sel.replaceChildren(new Option('Not set',''),...names.map(x=>new Option(x)));sel.value=p?.printer||'';$('#phours').value=p?.hours||''}
+const [hrD,hrBox]=section('Print hours by printer');panels.more.prepend(hrD);
+// price history
+const [phD,phBox]=section('Price history');panels.more.prepend(phD);
+async function notePrice(s){const id='p'+Date.now().toString(36)+Math.random().toString(36).slice(2,5);try{await db.doc(base+'/lists/prices/'+id).set({id,brand:s.brand,material:s.material,price:s.price,date:today()})}catch(e){say('Spool saved, but the price was not added to history.')}}
+function prices(snap){
+ const g=new Map();for(const p of snap.docs.map(x=>x.data()).sort((a,b)=>a.date.localeCompare(b.date))){const k=`${p.brand} ${p.material}`;g.set(k,[...(g.get(k)||[]),p])}
+ phBox.replaceChildren(...(g.size?[...g].flatMap(([k,l])=>[node('h3','',k),...l.map(p=>node('p','',`${p.date}: $${Number(p.price).toFixed(2)}`))]):[node('p','','Prices are recorded when you save a spool with a new price.')]));
+}
+// reserved filament
+const reserved=id=>(stock.queue||[]).filter(q=>q.spool==id).reduce((t,q)=>t+(Number(q.grams)||0),0);
+// barcode
+const codeL=node('label','','Barcode'),codeI=node('input');codeI.name='barcode';codeI.inputMode='numeric';codeL.append(codeI);
+const shot=node('label','','Scan barcode with camera'),shotI=node('input'),codeMsg=node('p');shotI.type='file';shotI.accept='image/*';shotI.capture='environment';shot.append(shotI);
+$('#presets').after(shot,codeL,codeMsg);
+function matchCode(){
+ const c=codeI.value.trim(),s=c&&spools.find(x=>x.barcode==c&&x.id!=editing?.id);
+ if(!s){codeMsg.textContent=c?'New barcode. Fill in the details once and they will be copied next time.':'';return}
+ for(const k of ['brand','material','cname','hex','tare','type','full','price','nozzle','bed','speed','link'])el[k].value=s[k]??'';
+ options();codeMsg.textContent='Details copied from your matching spool.';
+}
+codeI.onchange=matchCode;
+shotI.onchange=async()=>{
+ const file=shotI.files[0];if(!file)return;shotI.value='';
+ if(!('BarcodeDetector' in window)){codeMsg.textContent='This browser cannot read barcodes. Type the number instead.';return}
+ try{const found=await new BarcodeDetector().detect(await createImageBitmap(file));if(!found.length){codeMsg.textContent='No barcode found. Try a closer, brighter photo.';return}codeI.value=found[0].rawValue;matchCode()}
+ catch(e){codeMsg.textContent='Could not read that photo. Type the number instead.'}
+};
+// sliced .3mf files
+async function read3mf(file){
+ const zip=await JSZip.loadAsync(file),f=zip.file('Metadata/slice_info.config');if(!f)return {g:[]};
+ const x=new DOMParser().parseFromString(await f.async('string'),'text/xml');
+ const secs=[...x.querySelectorAll('metadata[key="prediction"]')].reduce((t,n)=>t+Number(n.getAttribute('value')||0),0);
+ return {g:[...x.querySelectorAll('filament')].map(n=>Number(n.getAttribute('used_g'))),hours:secs/3600};
+}
+function gcodeHours(t){
+ let m=t.match(/estimated printing time \(normal mode\) *= *(.+)$/m)||t.match(/total estimated time: *([^;\n]+)/);
+ if(m){const n=u=>Number(m[1].match(new RegExp('(\\d+)'+u))?.[1]||0);return n('d')*24+n('h')+n('m')/60+n('s')/3600}
+ return (m=t.match(/^;TIME:(\d+)/m))?m[1]/3600:0;
+}
+// offline
+if('serviceWorker' in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('sw.js').catch(()=>{});
+const clearCache=()=>{try{Object.keys(localStorage).filter(k=>k.startsWith('c:')||k=='lastuid').forEach(k=>localStorage.removeItem(k))}catch(e){}};
+show('home');
 /*IMPORT*/
 function parseCSV(text){
  text=text.replace(/^\uFEFF/,'');const first=text.split(/\r?\n/)[0];
@@ -619,7 +854,10 @@ let uid,recovering=false;
 const subs=[];
 const ok=r=>{if(r.error)throw r.error;return r.data};
 async function load(sub){
- try{const rows=ok(await sb.from('spool_docs').select('id,data').eq('parent',sub.path));
+ const ck='c:'+sub.path;
+ try{let rows;
+  try{rows=ok(await sb.from('spool_docs').select('id,data').eq('parent',sub.path));if(uid!='guest')try{localStorage.setItem(ck,JSON.stringify(rows))}catch(e){}}
+  catch(err){const saved=uid!='guest'&&localStorage.getItem(ck);if(!saved)throw err;rows=JSON.parse(saved);$('#offline').hidden=false}
   sub.next({docs:rows.map(r=>({id:r.id,data:()=>r.data}))})}
  catch(e){sub.fail(e)}
 }
@@ -636,27 +874,59 @@ const store={
 };
 function start(user){
  if(uid)return;uid=user.id;db=store;
- $('#login').hidden=true;$('#app').hidden=false;say('Loading your spools\u2026');
+ $('#login').hidden=true;$('#app').hidden=false;if(user.id!='guest')try{localStorage.setItem('lastuid',user.id)}catch(e){}if(user.id!='guest'){try{localStorage.removeItem('guest')}catch(e){}}say('Loading your spools\u2026');
  const path='data/users/'+uid;
  watchers.forEach(w=>w(path));
  db.collection(path+'/lists/settings').onSnapshot(snap=>{const d=snap.docs[0]?.data();if(d){$('#limit').value=d.limit??200;$('#drydays').value=d.dryDays??30;$('#hwlimit').value=d.hwLimit??5;render()}},()=>{});
+ db.collection(path+'/lists/prices').onSnapshot(prices,()=>phBox.replaceChildren(node('p','','Could not load price history.')));
  db.collection(path+'/lists/projects').onSnapshot(projects,()=>prBox.replaceChildren(node('p','','Could not load projects.')));
  db.collection(path+'/lists/prints').onSnapshot(history,()=>$('#prints').replaceChildren(node('p','','Could not load prints.')));
  db.collection(path).onSnapshot(snap=>{base=path;$('#add').disabled=false;$('#addp').disabled=false;spools=snap.docs.map(x=>({...x.data()}));render()},
   ()=>say('Could not load your spools. Reload the page to try again.'));
 }
 function showLogin(msg){$('#app').hidden=true;$('#login').hidden=false;say(msg)}
-const shareToken=new URLSearchParams(location.search).get('share');
+// guest mode: same calls as the database, kept in this browser
+const readGuest=()=>JSON.parse(localStorage.getItem('guest_data')||'[]');
+function guestFrom(){
+ const f={};let op='select',payload;
+ const q={select:()=>q,order:()=>q,range:(a,b)=>(f.range=[a,b],q),eq:(k,v)=>(f[k]=v,q),match:m=>(Object.assign(f,m),q),single:()=>(f.one=true,q),
+  upsert:d=>(op='put',payload=d,q),insert:d=>(op='put',payload=d,q),delete:()=>(op='del',q),
+  then(done){
+   try{let rows=readGuest(),data=null;const hit=r=>(!f.parent||r.parent==f.parent)&&(!f.id||r.id==f.id);
+    if(op=='put'){for(const d of [].concat(payload)){rows=rows.filter(r=>!(r.parent==d.parent&&r.id==d.id));rows.push({parent:d.parent,id:d.id,data:d.data})}}
+    else if(op=='del')rows=rows.filter(r=>!hit(r));
+    else{data=rows.filter(hit);if(f.range)data=data.slice(f.range[0],f.range[1]+1);if(f.one)data=data[0]}
+    if(op!='select')localStorage.setItem('guest_data',JSON.stringify(rows));
+    done({data,error:null});
+   }catch(e){done({data:null,error:{message:'This browser could not save. Its storage may be full or blocked.'}})}
+  }};
+ return q;
+}
+const isGuest=()=>{try{return localStorage.getItem('guest')=='1'}catch(e){return false}};
+function startGuest(){
+ sb.from=guestFrom;
+ $('#guestnote').hidden=false;shareBox.hidden=true;$('#signout').textContent='Exit guest mode';
+ start({id:'guest'});
+}
+$('#guest').onclick=()=>{try{localStorage.setItem('guest','1');readGuest()}catch(e){say('Guest mode needs browser storage, which is blocked here.');return}startGuest()};
+const shareToken=new URLSearchParams(location.search).get('share'),orderToken=new URLSearchParams(location.search).get('order');
+if(orderToken)(async()=>{
+ say('Loading your order…');const r=await sb.rpc('order_status',{t:orderToken});
+ if(r.error||!r.data.length){say('This order link is not working.');return}
+ const o=r.data[0],c=node('div','card info');c.append(node('strong','',o.item||'Your order'),pill(o.status,o.status=='Done'?'good':'info'),node('small','',o.due?'Due '+o.due:''));say('Order status');$('main').append(c);
+})();
+else
 if(shareToken)(async()=>{
  say('Loading shared colors…');const r=await sb.rpc('shared_colors',{t:shareToken});
  if(r.error||!r.data.length){say('This share link is not working, or there is nothing to show.');return}
  say(`${r.data.length} shared spool colors`);const g=node('div','swatches');g.append(...r.data.map(x=>swatch(x.hex,`${x.brand} ${x.material} ${x.color||''}`)));$('main').append(g);
 })();
 else sb.auth.onAuthStateChange((event,session)=>setTimeout(()=>{
- if(event=='SIGNED_OUT'){if(uid)location.reload();return}
- if(event=='PASSWORD_RECOVERY'){recovering=true;$('#emailrow').hidden=$('#signup').hidden=$('#forgot').hidden=true;$('#email').required=false;$('#signin').textContent='Save new password';showLogin('Enter a new password.');return}
+ if(event=='SIGNED_OUT'&&navigator.onLine){clearCache();if(uid)location.reload();return}
+ if(event=='PASSWORD_RECOVERY'){recovering=true;$('#emailrow').hidden=$('#signup').hidden=$('#forgot').hidden=$('#guestbox').hidden=true;$('#email').required=false;$('#signin').textContent='Save new password';showLogin('Enter a new password.');return}
  if(recovering)return;
- if(session)start(session.user);else showLogin('Sign in to see your spools.');
+ if(uid)return;
+ if(session)start(session.user);else if(isGuest())startGuest();else if(!navigator.onLine&&localStorage.getItem('lastuid'))start({id:localStorage.getItem('lastuid')});else showLogin('Sign in to see your spools.');
 }));
 const creds=()=>({email:$('#email').value.trim(),password:$('#pass').value});
 const back=location.origin+location.pathname;
@@ -672,6 +942,7 @@ $('#forgot').onclick=async()=>{if(!$('#email').reportValidity())return;
  const r=await sb.auth.resetPasswordForEmail($('#email').value.trim(),{redirectTo:back});
  say(r.error?r.error.message:'Check your email for a reset link.');
 };
-$('#signout').onclick=()=>sb.auth.signOut();
+$('#signout').onclick=()=>{if(uid=='guest'){localStorage.removeItem('guest');location.reload()}else{clearCache();sb.auth.signOut()}};
 addEventListener('focus',()=>{if(uid)refresh()});
+addEventListener('online',()=>{$('#offline').hidden=true;if(uid)refresh()});
 </script></body></html>
