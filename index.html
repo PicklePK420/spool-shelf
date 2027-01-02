@@ -82,6 +82,7 @@ details{background:var(--card);border:1px solid var(--line);border-radius:12px;p
 .sum b{display:block;font:700 1.8rem 'Barlow Semi Condensed',sans-serif}.sum .bad b{color:var(--bad)}.sum .warn b{color:var(--warn)}
 .count{background:var(--bad);color:var(--card);border-radius:99px;padding:0 .45rem;margin-left:.35rem;font-size:.75rem;font-weight:700}
 .receipt{width:100%;max-width:22rem}.receipt p{color:#000}@media print{.receipt h2{margin-top:0}}
+.undo{position:fixed;left:1rem;right:1rem;bottom:calc(1rem + env(safe-area-inset-bottom,0px));z-index:30;display:flex;gap:1rem;align-items:center;justify-content:space-between;background:var(--card);border:2px solid var(--act);border-radius:12px;padding:.6rem 1rem}
 </style></head><body><main>
 <h1>Spool shelf</h1>
 <p id="status" role="status">Loading your spools…</p>
@@ -175,7 +176,7 @@ function render(){
  const limit=Number($('#limit').value)||0,low=spools.filter(s=>s.left<limit).sort((a,b)=>a.left-b.left),box=$('#low');
  box.hidden=!low.length;box.replaceChildren(node('strong','',`Running low (${low.length})`),...low.map(s=>node('p','',`${s.brand} ${s.material} ${s.cname}: ${s.left} g`)));
  const how=$('#sort').value,text=s=>[s[how]||'',s.brand,s.material].join(' ');
- const shown=spools.filter(s=>norm([s.brand,s.material,s.cname,s.notes,s.loc].join(' ')).includes(q)).filter(s=>Object.entries(pick).every(([k,sel])=>!sel.value||norm(s[k]||'')==sel.value)).sort((a,b)=>how=='low'?a.left-b.left:how=='high'?b.left-a.left:text(a).localeCompare(text(b)));
+ const shown=spools.filter(s=>norm([s.brand,s.material,s.cname,s.notes,s.loc].join(' ')).includes(q)).filter(s=>Object.entries(pick).every(([k,sel])=>!sel.value||norm(s[k]||'')==sel.value)).sort((a,b)=>how=='low'?a.left-b.left:how=='high'?b.left-a.left:text(a).localeCompare(text(b))).sort((a,b)=>!!b.fav-!!a.fav);
  for(const s of shown){
   const b=node('button','spool'),r=node('span','ring'),m=node('span','grow');
   const hex=/^#[0-9a-f]{6}$/i.test(s.hex)?s.hex:'#888888',pct=Math.max(0,Math.min(100,s.left/s.full*100));
@@ -187,7 +188,7 @@ function render(){
   const held=reserved(s.id);if(held)m.append(node('small','',`Reserved ${held} g, ${Math.round((s.left-held)*10)/10} g free`));
   if(dryOver(s))m.append(node('small','tag','Needs drying'));
   const temps=[s.nozzle&&`Nozzle ${s.nozzle}°C`,s.bed&&`bed ${s.bed}°C`,s.speed&&`${s.speed} mm/s`].filter(Boolean).join(', ');if(temps)m.append(node('small','',temps));
-  b.append(r,m,node('span','g',s.left+' g'));b.onclick=()=>open(s);const w=node('button','','Weigh'),line=node('div','bar');b.style.flex='1';w.type='button';w.style.alignSelf='center';w.onclick=()=>weigh(s);line.append(b,w);list.append(line);
+  b.append(r,m,node('span','g',s.left+' g'));b.onclick=()=>open(s);const w=node('button','','Weigh'),line=node('div','bar');b.style.flex='1';w.type='button';w.style.alignSelf='center';w.onclick=()=>weigh(s);const star=tap(s.fav?'★':'☆',()=>db.doc(base+'/'+s.id).update({fav:!s.fav}));star.setAttribute('aria-label',s.fav?'Remove favorite':'Make favorite');star.style.alignSelf='center';line.append(b,star,w);list.append(line);
  }
  if(!shown.length)list.append(node('p','',spools.length?'No spools match your search or filters.':'No spools yet. Tap Add spool to start your shelf.'));
  renderMore();openWanted();
@@ -218,6 +219,7 @@ f.onsubmit=async e=>{e.preventDefault();
  const id=editing?editing.id:'s'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
  const d={id};for(const k of ['brand','material','cname','hex','type','notes','nozzle','bed','speed','dried','link','loc','loaded','barcode'])d[k]=el[k].value.trim();
  for(const k of ['tare','full','left','price'])d[k]=Number(el[k].value);
+ d.fav=!!editing?.fav;
  $('#save').disabled=true;
  const newPrice=d.price>0&&(!editing||editing.price!=d.price);
  try{await db.doc(base+'/'+id).set(d);
@@ -227,7 +229,8 @@ f.onsubmit=async e=>{e.preventDefault();
  $('#save').disabled=false;
 };
 $('#del').onclick=async()=>{const b=$('#del');if(b.textContent=='Delete'){b.textContent='Tap again to delete';return}
- try{await db.doc(base+'/'+editing.id).delete();f.hidden=true}catch(e){say('Could not delete. Try again.')}};
+ const gone={...editing};
+ try{await db.doc(base+'/'+gone.id).delete();f.hidden=true;offerUndo('Spool deleted.',()=>db.doc(base+'/'+gone.id).set(gone))}catch(e){say('Could not delete. Try again.')}};
 const newId=()=>'s'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 $('#dup').onclick=async()=>{const b=$('#dup');b.disabled=true;const id=newId();
  try{await db.doc(base+'/'+id).set({...editing,id,left:editing.full,loaded:''});f.hidden=true}catch(e){say('Could not duplicate. Try again.');b.disabled=false}};
@@ -252,6 +255,7 @@ function hrow(item,box=hrows){
 }
 $('#hmore').onclick=()=>{if(stock.hardware.length){hrow()}else perr.textContent='Add items on the Hardware tab first.'};
 function openPrint(p){
+ fromQueue=null;
  printing=p;pf.reset();rows.replaceChildren();hrows.replaceChildren();kept=[];keptHw=[];psave.disabled=pdel.disabled=false;pdel.hidden=!p;pdel.textContent='Delete print';
  if(p){$('#pname').value=p.name;for(const i of p.items)spoolFor(i)?row(i):kept.push(i);for(const h of p.hw||[])stock.hardware.some(x=>x.id==h.id)?hrow(h):keptHw.push(h)}else row();
  const gone=[...kept,...keptHw].map(i=>i.name);
@@ -304,10 +308,11 @@ function priced(i){
  return s&&{...i,material:s.material,color:s.cname,name:`${s.brand} ${s.material} ${s.cname}`.trim(),...(rate==null?{}:{cost:round(rate*i.g)})};
 }
 pf.onsubmit=e=>{e.preventDefault();
- const next=gather(rows,'g').map(priced),hw=gather(hrows,'n').map(h=>{const x=stock.hardware.find(v=>v.id==h.id);return x&&{...h,name:x.name}});
+ const next=gather(rows,'g').map(priced),hw=gather(hrows,'n').map(h=>pricedHw(h,printing));
  if(next.includes(undefined)||hw.includes(undefined)){perr.textContent='Something you chose was deleted. Cancel and try again.';return}
  if(!next.length&&!kept.length){perr.textContent='Add at least one filament.';return}
- commit([...next,...kept],[...hw,...keptHw]);
+ const queued=fromQueue;
+ commit([...next,...kept],[...hw,...keptHw]).then(async()=>{if(queued&&pf.hidden){fromQueue=null;try{await db.doc(queued).delete()}catch(x){say('Print saved, but it is still in the queue.')}}});
 };
 pdel.onclick=()=>{if(pdel.textContent=='Delete print'){pdel.textContent='Tap again: delete and return items';return}commit(null,null)};
 function history(snap){
@@ -325,7 +330,8 @@ function history(snap){
   if(p.hw?.length)m.append(node('small','',p.hw.map(h=>h.n+' × '+h.name).join(', ')));
   m.append(pill(p.failed?'Failed'+(p.reason?': '+p.reason:''):'Printed',p.failed?'bad':'good'));
   const priced=p.items.filter(i=>i.cost!=null);
-  if(priced.length)m.append(pill(`$${priced.reduce((t,i)=>t+i.cost,0).toFixed(2)} filament${priced.length<p.items.length?' (partial)':''}`,'mute'));
+  const costed=materials(p).filter(i=>i.cost!=null);
+  if(costed.length)m.append(pill(`$${costed.reduce((t,i)=>t+i.cost,0).toFixed(2)} materials${costed.length<materials(p).length?' (partial)':''}`,'mute'));
   if(p.hours)m.append(pill(`${round(p.hours)} h${p.printer?' on '+p.printer:''}`,'mute'));
   if(p.photo)m.append(pill('Has photo','info'));
   top.append(m,node('span','big',round(grams(p))+' g'));card.append(top);
@@ -341,7 +347,7 @@ function history(snap){
 const bsel=node('select');bsel.append(new Option('Choose a brand',''),...Object.keys(W).sort((a,b)=>a.localeCompare(b)).map(k=>new Option(k)),new Option('Other (type it below)','other'));
 {const l=node('label','','Popular brands');l.append(bsel);$('#presets').append(l);l.style.width='100%'}
 bsel.onchange=()=>{el.brand.value=bsel.value=='other'?'':bsel.value;el.tare.value='';options();if(bsel.value=='other')el.brand.focus()};
-const SECTIONS={hardware:['Hardware','hardware item',[['name','Name'],['kind','Kind',['Magnet','Switch','Heat-set insert','Screw or nut','Bearing','Lighting','Keychain part','Spring','Other']],['size','Size or type'],['qty','Quantity','number'],['notes','Notes']]],
+const SECTIONS={hardware:['Hardware','hardware item',[['name','Name'],['kind','Kind',['Magnet','Switch','Heat-set insert','Screw or nut','Bearing','Lighting','Keychain part','Spring','Other']],['size','Size or type'],['qty','Quantity','number'],['price','Price each ($)','money'],['notes','Notes']]],
  printers:['Printers','printer',[['name','Name'],['model','Model'],['nozzle','Nozzle size'],['notes','Notes']]],
  multi:['Multi-color','multi-color system',[['name','Name'],['model','Model'],['slots','Number of slots','number'],['printer','Used with printer'],['notes','Notes']]],
  queue:['Queue','print to the queue',[['name','What to print'],['spool','Spool','spool'],['grams','Grams needed','number'],['notes','Notes']]],
@@ -405,6 +411,8 @@ for(const [key,[title,one,fields]] of Object.entries(SECTIONS)){
    m.append(node('strong','',item.name),node('small','',fields.filter(([id])=>id!='name'&&id!='qty'&&item[id]).map(([id,label,type])=>label+': '+(type=='spool'?spoolName(item[id]):item[id])).join(', ')));
    if(tag)m.append(node('small','tag',tag));
    b.append(m);if(item.qty!=null)b.append(node('span','g','×'+item.qty));b.onclick=()=>open(item);list.append(b);
+   if(key=='goods'&&Number(item.qty)>0)list.append(tap('Sold one',()=>db.doc(path+'/'+item.id).update({qty:String(Number(item.qty)-1)})));
+   if(key=='queue')list.append(tap('Print this now',async()=>printQueued(item,path)));
   }
   if(!items.length)list.append(node('p','','Nothing here yet.'));
  };
@@ -455,6 +463,7 @@ function renderMore(){
  const need=[...spools.filter(s=>s.left<limit).map(s=>line(`${s.brand} ${s.material} ${s.cname} (${s.left} g):`,...buyLink(s))),
   ...stock.hardware.filter(h=>Number(h.qty)<=hl).map(h=>line(`${h.name} (${h.qty} left):`,web(h.name),'Search shops'))];
  shopBox.replaceChildren(...(need.length?need:[node('p','','Nothing is running low.')]),node('p','','Prices were checked January 2027 and change often.'));
+ if(need.length){const sb2=tap('Share shopping list',()=>shareText(need.map(n=>n.firstChild.textContent+(n.querySelector('a')?.href||'')).join('\n'),sb2));shopBox.append(sb2)}
  const groups={Month:new Map(),Material:new Map(),Color:new Map()};let wasted=0;
  for(const p of allPrints)for(const i of p.items){
   const s=spools.find(x=>x.id==i.id);if(p.failed)wasted+=i.g;
@@ -623,10 +632,11 @@ function drawOrders(items,list,open,path){
   if(o.status!='Done')act('Mark done',{status:'Done'});
   if(o.paid!='Yes')act('Mark paid',{paid:'Yes'});
   if(uid!='guest'){const sl=node('button','','Status link');sl.type='button';sl.onclick=()=>statusLink(o,path,sl);bar.append(sl)}
+  bar.append(tap('Order again',()=>{const {token,...copy}=o,id='i'+Date.now().toString(36);return db.doc(path+'/'+id).set({...copy,id,status:'To do',paid:'No',deposit:'',due:''})}));
   const rc=node('button','','Receipt');rc.type='button';rc.onclick=()=>receipt(o);bar.append(rc);
   card.append(top,bar);list.append(card);
  }
- if(items.length)list.append(profit(items));
+ if(items.length)list.append(profit(items),tap('Export orders CSV',async()=>ordersCsv(items)));
  if(!items.length)list.append(node('p','','No orders yet. Tap Add order to track one.'));
 }
 // orders create and update a linked print (print key = 'o' + order id)
@@ -635,7 +645,7 @@ function orderExtras(form,before,err){
  const wrap=node('div'),fil=node('div'),hw=node('div'),more=node('button','','Add filament'),hmore=node('button','','Add hardware'),bar=node('div','bar');
  more.type=hmore.type='button';more.onclick=()=>row(null,fil);
  hmore.onclick=()=>{if(stock.hardware.length)hrow(null,hw);else err.textContent='Add items on the Hardware tab first.'};
- const qb=node('button','','Suggest price'),qm=node('p');qb.type='button';qb.onclick=()=>quote(fil,form.querySelectorAll('input[type=number]')[0],qm);bar.append(more,hmore,qb);
+ const qb=node('button','','Suggest price'),qm=node('p');qb.type='button';qb.onclick=()=>quote(fil,form.querySelectorAll('input[type=number]')[0],qm,hw);bar.append(more,hmore,qb);
  const lines=node('div'),addLine=node('button','','Add item');addLine.type='button';addLine.onclick=()=>lineRow(lines);
  wrap.append(node('h2','','Items'),node('p','','For several items. Their total becomes the order price.'),lines,addLine,node('h2','','Used for this order'),node('p','','This also saves a print and subtracts these amounts now.'),fil,hw,bar,qm);form.insertBefore(wrap,before);
  const linked=id=>allPrints.find(p=>p.key=='o'+id);
@@ -651,7 +661,7 @@ function orderExtras(form,before,err){
    if(!p&&!items.length&&!parts.length)return true;
    openPrint(p||null);forcedKey=p?null:'o'+id;
    $('#pname').value=d.item?`${d.name}: ${d.item}`:d.name;
-   const next=items.map(priced),used=parts.map(h=>{const x=stock.hardware.find(v=>v.id==h.id);return x&&{...h,name:x.name}});
+   const next=items.map(priced),used=parts.map(h=>pricedHw(h,printing));
    if(next.includes(undefined)||used.includes(undefined)){err.textContent='Something you chose was deleted. Close and try again.';pf.hidden=true;return false}
    const all=[...next,...kept],allHw=[...used,...keptHw];
    if(!all.length&&allHw.length){err.textContent='Add at least one filament too.';pf.hidden=true;return false}
@@ -675,10 +685,10 @@ function profit(items){
  const m=new Map();
  for(const o of items.filter(o=>o.paid=='Yes')){
   const t=o.due?new Date(o.due+'T00:00'):new Date(parseInt(o.id.slice(1),36)),k=t.toLocaleDateString(undefined,{month:'short',year:'numeric'});
-  const pr=allPrints.find(p=>p.key=='o'+o.id),cost=pr?pr.items.reduce((a,i)=>a+(i.cost||0),0):0,v=m.get(k)||[0,0];v[0]+=Number(o.price)||0;v[1]+=cost;m.set(k,v);
+  const pr=allPrints.find(p=>p.key=='o'+o.id),cost=pr?materials(pr).reduce((a,i)=>a+(i.cost||0),0):0,v=m.get(k)||[0,0];v[0]+=Number(o.price)||0;v[1]+=cost;m.set(k,v);
  }
  const [d,box]=section('Profit by month');
- box.append(...[...m].map(([k,[sales,cost]])=>node('p','',`${k}: $${sales.toFixed(2)} sales, $${cost.toFixed(2)} filament, $${(sales-cost).toFixed(2)} left over`)),node('p','','Paid orders, by due date. Filament without a spool price counts as $0.'));
+ box.append(...[...m].map(([k,[sales,cost]])=>node('p','',`${k}: $${sales.toFixed(2)} sales, $${cost.toFixed(2)} materials, $${(sales-cost).toFixed(2)} left over`)),node('p','','Paid orders, by due date. Items without a price count as $0.'));
  return d;
 }
 // home screen and search
@@ -690,7 +700,7 @@ function drawHome(){
  const need=[...list('orders').filter(o=>o.status!='Done'&&o.due&&dueIn(o.due)<=3).map(o=>entry(`Order for ${o.name}: ${dueIn(o.due)<0?'late':dueIn(o.due)==0?'due today':'due in '+dueIn(o.due)+' days'}`,'orders',dueIn(o.due)<=0?'bad':'warn')),
   ...list('maint').filter(x=>DECOR.maint(x)).map(x=>entry('Maintenance due: '+x.name,'maint','warn')),
   ...spools.filter(s=>s.left<limit).map(s=>entry(`Low: ${s.brand} ${s.material} ${s.cname}, ${s.left} g`,'fil','warn'))];
- todo.replaceChildren(node('h2','','Needs attention'),...(need.length?need:[node('p','','Nothing needs attention right now.')]));
+ todo.replaceChildren(node('p','',`Shelf value: $${shelfValue().toFixed(2)} in priced filament and hardware`),node('h2','','Needs attention'),...(need.length?need:[node('p','','Nothing needs attention right now.')]));
  search();
 }
 function search(){
@@ -702,11 +712,12 @@ function search(){
 }
 find.oninput=search;
 // quote for an order, using the calculator rates
-function quote(fil,price,msg){
+function quote(fil,price,msg,hw){
  let cost=0,g=0;for(const r of fil.children){const s=spools.find(x=>x.id==r.querySelector('select').value),n=Number(r.querySelector('input').value)||0;g+=n;cost+=n*(s?.price?s.price/s.full:(Number(cin.ckg.value)||0)/1000)}
  if(!g){msg.textContent='Add filament and grams first.';return}
+ for(const r of hw.children)cost+=(Number(stock.hardware.find(x=>x.id==r.querySelector('select').value)?.price)||0)*(Number(r.querySelector('input').value)||0);
  const n=id=>Number(cin[id].value)||0;cost+=n('ch')*(n('cw')/1000*n('ce')+n('cwear'))+n('cmin')/60*n('crate');
- price.value=(cost*(1+n('cm')/100)).toFixed(2);msg.textContent='Price filled from filament and your Calculator settings. Save to keep it.';
+ price.value=(cost*(1+n('cm')/100)).toFixed(2);msg.textContent='Price filled from filament, hardware and your Calculator settings. Save to keep it.';
 }
 // order lines (several items per order)
 function lineRow(box,l={}){
@@ -773,6 +784,40 @@ function gcodeHours(t){
 // offline
 if('serviceWorker' in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 const clearCache=()=>{try{Object.keys(localStorage).filter(k=>k.startsWith('c:')||k=='lastuid').forEach(k=>localStorage.removeItem(k))}catch(e){}};
+// hardware prices
+function pricedHw(h,prev){
+ const x=stock.hardware.find(v=>v.id==h.id),old=prev?.hw?.find(v=>v.id==h.id);
+ const rate=old&&old.cost!=null?old.cost/old.n:Number(x?.price)>0?Number(x.price):null;
+ return x&&{...h,name:x.name,...(rate==null?{}:{cost:round(rate*h.n)})};
+}
+const materials=p=>[...p.items,...(p.hw||[])];
+const shelfValue=()=>spools.reduce((t,s)=>t+(s.price&&s.full?s.left/s.full*s.price:0),0)+(stock.hardware||[]).reduce((t,h)=>t+(Number(h.price)||0)*(Number(h.qty)||0),0);
+// undo bar
+const undo=node('div','undo');undo.hidden=true;document.body.append(undo);
+let undoTimer;
+function offerUndo(text,fn){
+ const b=node('button','','Undo');b.type='button';b.onclick=async()=>{b.disabled=true;try{await fn();undo.hidden=true}catch(e){b.disabled=false;b.textContent='Try again'}};
+ undo.replaceChildren(node('span','',text),b);undo.hidden=false;clearTimeout(undoTimer);undoTimer=setTimeout(()=>undo.hidden=true,10000);
+}
+// one-tap card buttons
+function tap(text,fn){const b=node('button','',text);b.type='button';b.onclick=async()=>{b.disabled=true;try{await fn();b.disabled=false}catch(e){b.disabled=false;b.textContent='Try again'}};return b}
+let fromQueue=null;
+function printQueued(q,path){
+ openPrint(null);fromQueue=path+'/'+q.id;$('#pname').value=q.name;rows.replaceChildren();
+ row(spools.some(s=>s.id==q.spool)?{id:q.spool,g:Number(q.grams)}:null);show('prints');pf.scrollIntoView();
+}
+async function shareText(text,btn){
+ try{if(navigator.share)await navigator.share({text});else{await navigator.clipboard.writeText(text);btn.textContent='Copied'}}catch(e){if(e.name!='AbortError')throw e}
+}
+function ordersCsv(items){
+ const cell=v=>{let t=String(v??'');if(/^[=+\-@]/.test(t))t="'"+t;return '"'+t.replace(/"/g,'""')+'"'};
+ const cols=['name','item','due','price','deposit','paid','status','notes'];
+ save(`orders-${today()}.csv`,[['Customer','Items','Due','Price','Paid so far','Paid','Status','Notes'],...items.map(o=>cols.map(c=>o[c]))].map(r=>r.map(cell).join(',')).join('\n'),'text/csv');
+}
+// larger text
+const bigL=node('label','','Text size'),bigS=node('select');bigS.append(new Option('Normal',''),new Option('Large','19px'));bigL.append(bigS);$('#theme').parentElement.after(bigL);
+try{bigS.value=localStorage.getItem('textsize')||'';document.documentElement.style.fontSize=bigS.value}catch(e){}
+bigS.onchange=()=>{document.documentElement.style.fontSize=bigS.value;try{localStorage.setItem('textsize',bigS.value)}catch(e){}};
 show('home');
 /*IMPORT*/
 function parseCSV(text){
