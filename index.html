@@ -113,7 +113,7 @@ body.labeling main{display:none}@media print{.noprint{display:none!important}#la
 </div>
 </main>
 <script>
-const W={"Bambu Lab":[["Plastic",250]],"eSUN":[["Plastic",224],["Cardboard",160]],"Sunlu":[["Plastic",133,"light"],["Plastic",220,"older black"],["Cardboard",148]],"Creality":[["Cardboard",170],["Plastic",140,"light"],["Plastic",187,"black"]],"Make Market":[["",171]],"Hobby Lobby":[["",167]],"3DHOJOR":[["Cardboard",160],["Cardboard",175,"Silk"]],"Polymaker":[["Cardboard",140]],"Overture":[["Plastic",237],["Cardboard",165]],"Hatchbox":[["Plastic",225]],"Prusament":[["Plastic",201],["Plastic",278,"NFC tag"]],"Elegoo":[["Cardboard",155]],"Inland":[["Plastic",225],["Cardboard",142]]};
+const W={"Anycubic":[["Plastic",127],["Cardboard",125]],"Eryone":[["",187]],"Jayo":[["Cardboard",120]],"Kingroon":[["Plastic",142]],"Amazon Basics":[["Plastic",232],["",266]],"Flashforge":[["",170],["",120]],"Geeetech":[["Plastic",180]],"QIDI":[["",245]],"Snapmaker":[["",154]],"Tinmorry":[["Cardboard",160]],"Protopasta":[["Cardboard",75]],"Fillamentum":[["",230,"750 g spool"]],"Fiberlogy":[["",260,"750 g spool"]],"Extrudr":[["Plastic",260]],"Devil Design":[["",260]],"Formfutura":[["Cardboard",210,"PLA"],["Cardboard",185,"PETG"]],"3DJAKE":[["",220,"PLA"],["",231,"PETG"]],"Bambu Lab":[["Plastic",250]],"eSUN":[["Plastic",224],["Cardboard",160]],"Sunlu":[["Plastic",133,"light"],["Plastic",220,"older black"],["Cardboard",148]],"Creality":[["Cardboard",170],["Plastic",140,"light"],["Plastic",187,"black"]],"Make Market":[["",171]],"Hobby Lobby":[["",167]],"3DHOJOR":[["Cardboard",160],["Cardboard",175,"Silk"]],"Polymaker":[["Cardboard",140]],"Overture":[["Plastic",237],["Cardboard",165]],"Hatchbox":[["Plastic",225]],"Prusament":[["Plastic",201],["Plastic",278,"NFC tag"]],"Elegoo":[["Cardboard",155]],"Inland":[["Plastic",225],["Cardboard",142]]};
 const $=s=>document.querySelector(s),f=$('#f'),el=f.elements;
 let spools=[],db,base,editing=null;
 const norm=s=>s.trim().toLowerCase();
@@ -147,7 +147,8 @@ function render(){
  if(base)say(`${spools.length} spool${spools.length==1?'':'s'}, ${(spools.reduce((t,s)=>t+Number(s.left),0)/1000).toFixed(2)} kg on hand`);
 }
 function options(){
- const name=norm(el.brand.value),key=Object.keys(W).find(k=>norm(k)==name),box=$('#opts');box.replaceChildren();
+ const name=norm(el.brand.value),key=Object.keys(W).find(k=>norm(k)==name);bsel.value=key||(name?'other':'');
+ const box=$('#opts');box.replaceChildren();
  const all=(W[key]||[]).map(o=>[...o]);
  for(const s of spools)if(norm(s.brand)==name&&!all.some(o=>o[0]==s.type&&o[1]==s.tare))all.push([s.type,Number(s.tare),'yours']);
  for(const [type,g,note] of all){
@@ -269,10 +270,9 @@ function history(snap){
  if(!all.length)box.append(node('p','','No prints yet.'));
  renderMore();
 }
-for(const name of ['Sunlu','Creality','Make Market','Hobby Lobby','3DHOJOR']){
- const b=node('button','',name);b.type='button';
- b.onclick=()=>{el.brand.value=name;el.tare.value='';options()};$('#presets').append(b);
-}
+const bsel=node('select');bsel.append(new Option('Choose a brand',''),...Object.keys(W).sort((a,b)=>a.localeCompare(b)).map(k=>new Option(k)),new Option('Other (type it below)','other'));
+{const l=node('label','','Popular brands');l.append(bsel);$('#presets').append(l);l.style.width='100%'}
+bsel.onchange=()=>{el.brand.value=bsel.value=='other'?'':bsel.value;el.tare.value='';options();if(bsel.value=='other')el.brand.focus()};
 const SECTIONS={hardware:['Hardware','hardware item',[['name','Name'],['kind','Kind',['Magnet','Switch','Heat-set insert','Screw or nut','Bearing','Lighting','Keychain part','Spring','Other']],['size','Size or type'],['qty','Quantity','number'],['notes','Notes']]],
  printers:['Printers','printer',[['name','Name'],['model','Model'],['nozzle','Nozzle size'],['notes','Notes']]],
  multi:['Multi-color','multi-color system',[['name','Name'],['model','Model'],['slots','Number of slots','number'],['printer','Used with printer'],['notes','Notes']]]};
