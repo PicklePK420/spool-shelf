@@ -36,9 +36,18 @@ input[type=color]{height:2.9rem;padding:.2rem}
 [hidden]{display:none!important}
 #low{border:2px solid #d9701a;border-radius:12px;padding:.75rem 1rem;margin-bottom:.75rem}#low p{color:var(--ink);margin:0}
 .tag{color:#c25a00;font-weight:600}
-#tabs{position:fixed;left:0;right:0;bottom:0;margin:0;gap:0;flex-wrap:nowrap!important;justify-content:center;background:var(--card);border-top:1px solid var(--line);padding:.3rem .2rem calc(.3rem + env(safe-area-inset-bottom,0px));z-index:5}
-#tabs button{flex:1;max-width:7rem;min-height:3rem;padding:.3rem 0;border:0;font-size:.78rem}
-main{padding-bottom:5.5rem}
+#menu,#shade{display:none}
+#tabs{flex-wrap:wrap}#tabs button{width:auto}
+@media(max-width:700px){
+#menu{display:block;position:fixed;top:calc(env(safe-area-inset-top,0px) + .5rem);left:.5rem;z-index:9;width:3rem;height:3rem;padding:0;font-size:1.4rem}
+main{padding-top:4rem}form{scroll-margin-top:calc(4rem + env(safe-area-inset-top,0px))}
+#tabs{position:fixed;top:0;bottom:0;left:0;width:min(16rem,80vw);margin:0;flex-direction:column;flex-wrap:nowrap!important;gap:.25rem;overflow-y:auto;background:var(--card);border-right:1px solid var(--line);padding:calc(1rem + env(safe-area-inset-top,0px)) .75rem 1rem;z-index:11;transform:translateX(-100%);visibility:hidden;transition:transform .2s,visibility .2s}
+#tabs button{width:100%;text-align:left;border:0;min-height:3rem}
+#tabs.open{transform:none;visibility:visible}
+#shade:not([hidden]){display:block;position:fixed;inset:0;background:#0008;z-index:10}
+}
+@media(prefers-reduced-motion:reduce){#tabs{transition:none}}
+
 summary{cursor:pointer;font-weight:600;padding:.6rem 0}
 a{color:var(--act)}details{margin-bottom:.5rem}#photo{max-width:100%;border-radius:10px;margin-bottom:.7rem}
 label input[type=checkbox]{display:inline;width:auto;margin-right:.4rem}
@@ -55,6 +64,8 @@ body.labeling main{display:none}@media print{.noprint{display:none!important}#la
 </form>
 <div id="app" hidden>
 <div class="bar"><button type="button" id="signout">Sign out</button><button type="button" id="backup">Download backup</button><button type="button" id="csvout">Spools CSV</button></div>
+<button type="button" id="menu" aria-controls="tabs" aria-label="Open menu" aria-expanded="false">☰<span id="where" hidden></span></button>
+<div id="shade" hidden></div>
 <nav id="tabs" class="bar" style="flex-wrap:wrap"></nav>
 <div id="fil">
 <div class="bar" style="flex-wrap:wrap"><label style="margin:0">Import a CSV file<input type="file" id="file" accept=".csv,.tsv,.txt,text/csv"></label><button type="button" id="template">Get template</button></div>
@@ -277,7 +288,10 @@ const SECTIONS={hardware:['Hardware','hardware item',[['name','Name'],['kind','K
  printers:['Printers','printer',[['name','Name'],['model','Model'],['nozzle','Nozzle size'],['notes','Notes']]],
  multi:['Multi-color','multi-color system',[['name','Name'],['model','Model'],['slots','Number of slots','number'],['printer','Used with printer'],['notes','Notes']]]};
 const panels={fil:$('#fil')},watchers=[];
-function show(key){scrollTo(0,0);for(const k in panels){panels[k].hidden=k!=key;$('#tab-'+k).className=k==key?'primary':''}}
+function drawer(open){$('#tabs').classList.toggle('open',open);$('#shade').hidden=!open;$('#menu').setAttribute('aria-expanded',open)}
+$('#menu').onclick=()=>drawer(!$('#tabs').classList.contains('open'));$('#shade').onclick=()=>drawer(false);
+addEventListener('keydown',e=>{if(e.key=='Escape')drawer(false)});
+function show(key){drawer(false);$('#where').textContent=$('#tab-'+key)?.textContent||'';scrollTo(0,0);for(const k in panels){panels[k].hidden=k!=key;$('#tab-'+k).className=k==key?'primary':''}}
 function tab(key,title){const b=node('button','',title);b.type='button';b.id='tab-'+key;b.onclick=()=>show(key);$('#tabs').append(b)}
 tab('fil','Filament');
 for(const [key,[title,one,fields]] of Object.entries(SECTIONS)){
